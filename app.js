@@ -775,10 +775,16 @@ Object.keys(MUSCLE_KEYWORDS).forEach((key) => {
   NORMALIZED_MUSCLE_KEYWORDS[key] = (MUSCLE_KEYWORDS[key] || []).map((kw) => normalizeExerciseName(kw));
 });
 
-// 운동명에서 매칭되는 부위 목록을 반환.
+// "인클라인/디클라인"은 가슴 운동에 흔하지만 '인클라인 덤벨 컬', '인클라인 워킹'처럼
+// 다른 운동의 자세 설명으로도 쓰인다. 그래서 이 단어만 걸린 경우에만 가슴으로 보고,
+// 다른 키워드(컬, 워킹 등)가 함께 있으면 그쪽이 이긴다(약한 키워드).
+const WEAK_KEYWORD_LEN = 0.5;
+const NORMALIZED_WEAK_KEYWORDS = new Set(['인클라인', '디클라인', '데클라인'].map((kw) => normalizeExerciseName(kw)));
+
+// 운동명에서 매칭되는 부위 목록과 매칭 길이를 반환.
 // 키워드가 길수록(더 구체적일수록) 우선 매칭되도록 정렬해서 비교.
-function matchKeywordCategories(name, categoryOrder) {
-  if (!name) return [];
+function matchKeywordCategoriesWithLen(name, categoryOrder) {
+  if (!name) return { keys: [], len: 0 };
   const normalized = normalizeExerciseName(name);
   const matches = [];
 
@@ -786,21 +792,25 @@ function matchKeywordCategories(name, categoryOrder) {
     const normKeywords = NORMALIZED_MUSCLE_KEYWORDS[key] || [];
     let bestLen = 0;
     for (const normKw of normKeywords) {
-      if (normalized.includes(normKw) && normKw.length > bestLen) {
-        bestLen = normKw.length;
-      }
+      if (!normalized.includes(normKw)) continue;
+      const kwLen = NORMALIZED_WEAK_KEYWORDS.has(normKw) ? WEAK_KEYWORD_LEN : normKw.length;
+      if (kwLen > bestLen) bestLen = kwLen;
     }
     if (bestLen > 0) {
       matches.push({ key, len: bestLen });
     }
   }
 
-  if (matches.length === 0) return [];
+  if (matches.length === 0) return { keys: [], len: 0 };
 
   matches.sort((a, b) => b.len - a.len);
   const topLen = matches[0].len;
   const top = matches.filter(m => m.len === topLen);
-  return [...new Set(top.map(m => m.key))];
+  return { keys: [...new Set(top.map(m => m.key))], len: topLen };
+}
+
+function matchKeywordCategories(name, categoryOrder) {
+  return matchKeywordCategoriesWithLen(name, categoryOrder).keys;
 }
 
 // 성능 최적화: 운동명 → 부위/활동 매칭은 순수 함수(같은 이름은 항상 같은
@@ -812,10 +822,29 @@ function matchKeywordCategories(name, categoryOrder) {
 const _musclesFromNameCache = new Map();
 const _activityTagsFromNameCache = new Map();
 
+// 1순위: 운동 사전(ExerciseCatalog)에 저장된 값. 2순위(사전에 없는 직접 입력 이름): 키워드 추측.
+// 추측에서는 활동 키워드(일립티컬, 워킹 …)가 부위 키워드(컬, 런지 …)보다 길면 활동으로 본다.
+function _guessMusclesFromName(name) {
+  const m = matchKeywordCategoriesWithLen(name, MUSCLE_ORDER);
+  if (m.keys.length === 0) return [];
+  const a = matchKeywordCategoriesWithLen(name, NON_MUSCLE_ORDER);
+  if (a.len > m.len) return [];
+  return m.keys;
+}
+
+function _guessActivityTagsFromName(name) {
+  const a = matchKeywordCategoriesWithLen(name, NON_MUSCLE_ORDER);
+  if (a.keys.length === 0) return [];
+  const m = matchKeywordCategoriesWithLen(name, MUSCLE_ORDER);
+  if (m.len > a.len) return [];
+  return a.keys;
+}
+
 // 부위(회복도 계산 대상) 매칭
 function getMusclesFromExerciseName(name) {
   if (_musclesFromNameCache.has(name)) return _musclesFromNameCache.get(name).slice();
-  const result = matchKeywordCategories(name, MUSCLE_ORDER);
+  let result = (typeof ExerciseCatalog !== 'undefined') ? ExerciseCatalog.getMuscles(name) : null;
+  if (!result) result = _guessMusclesFromName(name);
   _musclesFromNameCache.set(name, result);
   return result.slice();
 }
@@ -823,7 +852,8 @@ function getMusclesFromExerciseName(name) {
 // 유산소/모빌리티 등 비-근력 활동 매칭 (회복도 계산에는 영향 없음)
 function getActivityTagsFromExerciseName(name) {
   if (_activityTagsFromNameCache.has(name)) return _activityTagsFromNameCache.get(name).slice();
-  const result = matchKeywordCategories(name, NON_MUSCLE_ORDER);
+  let result = (typeof ExerciseCatalog !== 'undefined') ? ExerciseCatalog.getActivityTags(name) : null;
+  if (!result) result = _guessActivityTagsFromName(name);
   _activityTagsFromNameCache.set(name, result);
   return result.slice();
 }
