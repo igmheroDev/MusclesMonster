@@ -257,12 +257,83 @@ const Heatmap3dModes = (() => {
     return { perMuscle: lastPerMuscle || {}, view: 'front' };
   }
 
+  // ── 지연 로드 ─────────────────────────────────────────────
+  // three.js(약 0.7MB) + 3D 모델(약 2.4MB)은 첫 화면 그리기(FCP/LCP)와 경쟁하지 않도록
+  // ① 첫 페인트 + 브라우저가 한가해진 뒤, ② 3D 영역이 화면 근처에 왔을 때(또는 일정 시간 뒤) 시작한다.
+  // 기다리는 동안은 같은 크기의 '3D 해부학 불러오는 중…' 자리표시가 보여 레이아웃이 흔들리지 않는다.
+  const LOAD_IDLE_TIMEOUT_MS = 1500;
+  const LOAD_NEAR_MARGIN = '300px 0px';
+  const LOAD_FAR_FALLBACK_MS = 5000;
+  let loadAllowed = false;
+  let loadGate = null;
+
+  function afterFirstPaintAndIdle() {
+    return new Promise((resolve) => {
+      const idle = () => {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(() => resolve(), { timeout: LOAD_IDLE_TIMEOUT_MS });
+        } else {
+          setTimeout(resolve, 200);
+        }
+      };
+      const afterFrames = () => window.requestAnimationFrame(() => window.requestAnimationFrame(idle));
+      if (document.readyState === 'complete') afterFrames();
+      else window.addEventListener('load', afterFrames, { once: true });
+    });
+  }
+
+  function nearViewportOrTimeout(el) {
+    return new Promise((resolve) => {
+      let done = false;
+      let io = null;
+      let timer = 0;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (io) { try { io.disconnect(); } catch (e) { /* ignore */ } }
+        if (timer) clearTimeout(timer);
+        resolve();
+      };
+      if (typeof IntersectionObserver === 'undefined' || !el) { finish(); return; }
+      io = new IntersectionObserver((entries) => {
+        if (entries.some((en) => en.isIntersecting)) finish();
+      }, { rootMargin: LOAD_NEAR_MARGIN });
+      io.observe(el);
+      timer = setTimeout(finish, LOAD_FAR_FALLBACK_MS);
+    });
+  }
+
+  function waitForLoadWindow(shared) {
+    if (loadAllowed) return Promise.resolve();
+    if (!loadGate) {
+      loadGate = Promise.all([afterFirstPaintAndIdle(), nearViewportOrTimeout(shared)])
+        .then(() => { loadAllowed = true; });
+    }
+    return loadGate;
+  }
+
+  let deferredPending = false;
+
   async function mountOrTransition3d() {
     if (typeof BodyMap3D === 'undefined') return false;
     const shared = ensureSharedHost();
     if (!shared) return false;
 
     if (BodyMap3D.unmount) BodyMap3D.unmount('recovery');
+
+    if (!(BodyMap3D.hasMount && BodyMap3D.hasMount(MOUNT_ID)) && !loadAllowed) {
+      // 이미 기다리는 중이면 그쪽이 가장 최근 모드/데이터로 마운트한다
+      if (deferredPending) return true;
+      deferredPending = true;
+      try {
+        if (BodyMap3D.prepareHost && !shared.querySelector('.bm3-stage')) BodyMap3D.prepareHost(shared);
+        await waitForLoadWindow(shared);
+      } finally {
+        deferredPending = false;
+      }
+      // 기다리는 사이 탭을 떠났거나 2D로 바뀌었으면 마운트하지 않는다(돌아오면 다시 시도)
+      if (mapMode !== '3d' || !visible) return true;
+    }
 
     const data = buildDataPayload();
     const colorMode = currentMode;

@@ -1096,6 +1096,7 @@ const BodyMap3D = (() => {
       // Vertical intent: release rotate and let the browser scroll the page.
       return;
     }
+    if (!state.raf) syncLoop(state); // 스크롤 직후 곧바로 돌리기 시작해도 루프 재개
 
     const dx = p.x - state.lastX;
     state.lastX = p.x;
@@ -1237,7 +1238,99 @@ const BodyMap3D = (() => {
       state.camera.layers.enable(0);
       state.camera.layers.enable(GLOW_LAYER);
       state.renderer.render(state.scene, state.camera);
+      state.renderCount = (state.renderCount || 0) + 1;
     }
+  }
+
+  // ── 렌더 루프 일시정지 ─────────────────────────────────────
+  // 화면 밖 / 스크롤 중 / 탭이 숨겨진 동안에는 requestAnimationFrame 루프를 멈춰
+  // 배터리와 스크롤 부드러움을 지킨다. 다시 보이면(스크롤 멈춤 120ms 뒤 등) 곧바로 재개.
+  // 멈춰 있는 동안에도 마지막 프레임은 화면에 그대로 남는다.
+  const SCROLL_IDLE_MS = 120;
+  let scrollIdleTimer = 0;
+  let globalPauseBound = false;
+
+  function isPausedNow(state) {
+    const p = state.pause;
+    if (!p) return false;
+    // 가로로 돌리는 중(터치 회전)에는 스크롤 이벤트가 겹쳐도 멈추지 않는다
+    const rotating = state.dragging && state.dragAxis === 'x';
+    return !!(p.hidden || p.offscreen || (p.scrolling && !rotating));
+  }
+
+  function syncLoop(state) {
+    if (!state || state.disposed || !state.renderer) return;
+    if (isPausedNow(state)) {
+      if (state.raf) {
+        cancelAnimationFrame(state.raf);
+        state.raf = 0;
+      }
+      return;
+    }
+    if (!state.raf) {
+      state._lastFrameTs = 0; // 멈췄던 시간이 FPS 품질 판단에 섞이지 않게
+      animate(state);
+    }
+  }
+
+  function renderOnce(state) {
+    if (state && state.renderer && state.scene && state.camera && !state.disposed) {
+      state.renderer.render(state.scene, state.camera);
+    }
+  }
+
+  function syncAllLoops() {
+    mounts.forEach((state) => syncLoop(state));
+  }
+
+  function bindGlobalPause() {
+    if (globalPauseBound || typeof document === 'undefined') return;
+    globalPauseBound = true;
+    document.addEventListener('visibilitychange', () => {
+      const hidden = !!document.hidden;
+      mounts.forEach((state) => { if (state.pause) state.pause.hidden = hidden; });
+      syncAllLoops();
+    });
+    // 캡처 단계: 창이든 안쪽 스크롤 영역이든 어떤 스크롤에도 반응
+    document.addEventListener('scroll', () => {
+      let changed = false;
+      mounts.forEach((state) => {
+        if (state.pause && !state.pause.scrolling) { state.pause.scrolling = true; changed = true; }
+      });
+      if (changed) syncAllLoops();
+      if (scrollIdleTimer) clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(() => {
+        scrollIdleTimer = 0;
+        mounts.forEach((state) => { if (state.pause) state.pause.scrolling = false; });
+        syncAllLoops();
+      }, SCROLL_IDLE_MS);
+    }, { capture: true, passive: true });
+  }
+
+  function setupPause(state) {
+    state.pause = { hidden: typeof document !== 'undefined' && !!document.hidden, offscreen: false, scrolling: false };
+    state.renderCount = state.renderCount || 0;
+    bindGlobalPause();
+    if (typeof IntersectionObserver !== 'undefined' && state.canvasWrap) {
+      state.io = new IntersectionObserver((entries) => {
+        const last = entries[entries.length - 1];
+        if (!last) return;
+        state.pause.offscreen = !last.isIntersecting;
+        syncLoop(state);
+      }, { rootMargin: '80px 0px' });
+      state.io.observe(state.canvasWrap);
+    }
+  }
+
+  function getRenderStats(id) {
+    const state = mounts.get(id);
+    if (!state) return null;
+    return {
+      frames: state.renderCount || 0,
+      running: !!state.raf,
+      paused: isPausedNow(state),
+      reasons: Object.assign({}, state.pause || {}),
+    };
   }
 
   function disposeMount(state) {
@@ -1246,6 +1339,10 @@ const BodyMap3D = (() => {
     if (state.raf) cancelAnimationFrame(state.raf);
     state.raf = 0;
     if (state._unbind) state._unbind();
+    if (state.io) {
+      try { state.io.disconnect(); } catch (e) { /* ignore */ }
+      state.io = null;
+    }
     if (state.ro) {
       try { state.ro.disconnect(); } catch (e) { /* ignore */ }
       state.ro = null;
@@ -1386,14 +1483,22 @@ const BodyMap3D = (() => {
     bindPointer(state);
 
     if (typeof ResizeObserver !== 'undefined') {
-      state.ro = new ResizeObserver(() => resize(state));
+      state.ro = new ResizeObserver(() => {
+        resize(state);
+        // 멈춘 상태에서 크기가 바뀌면 캔버스가 비워지므로 한 프레임만 다시 그린다
+        if (!state.raf) renderOnce(state);
+      });
       state.ro.observe(state.canvasWrap);
     }
 
     const loading = state.canvasWrap.querySelector('.bm3-loading');
     if (loading) loading.remove();
 
-    animate(state);
+    // 첫 프레임은 항상 그리고, 그 뒤로는 보일 때만 루프를 돌린다
+    setupPause(state);
+    renderOnce(state);
+    state.renderCount += 1;
+    syncLoop(state);
   }
 
   function ensureStageDom(host) {
@@ -1418,6 +1523,12 @@ const BodyMap3D = (() => {
       }
     }
     return stage;
+  }
+
+  /** 3D 로드를 미룰 동안 같은 크기의 '불러오는 중' 자리표시를 먼저 깔아 레이아웃이 흔들리지 않게 한다. */
+  function prepareHost(host) {
+    if (!host) return null;
+    return ensureStageDom(host);
   }
 
   async function mount(id, host, options = {}) {
@@ -1633,6 +1744,8 @@ const BodyMap3D = (() => {
     transitionUpdate,
     hasMount,
     getYaw,
+    getRenderStats,
+    prepareHost,
     getQualityStats,
     unmount,
     unmountAll,
