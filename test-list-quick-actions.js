@@ -277,12 +277,13 @@ assert(!appJs.includes('PrTrendDetail'), 'app.js는 PrTrendDetail을 참조하�
 
 console.log('=== 9. 정적 연동 검사 (index.html / sw.js) ===');
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-assert(indexHtml.includes('<script src="listQuickActions.js"></script>'), '스크립트 등록');
-assert(indexHtml.includes('<script src="prTrendDetail.js"></script>'), 'prTrendDetail.js 스크립트 등록');
+const lazySrc = fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8');
+assert(lazySrc.includes("'listQuickActions.js'"), '스크립트 등록(lazyLoader quick 그룹)');
+assert(lazySrc.includes("'prTrendDetail.js'"), 'prTrendDetail.js 스크립트 등록(lazyLoader quick 그룹)');
 assert(indexHtml.includes('ListQuickActions.init()'), '부트스트랩에서 init 호출');
-assert(indexHtml.indexOf('<script src="listQuickActions.js">') > indexHtml.indexOf('<script src="exerciseStimHeatmap.js">'),
-  'ExerciseStimHeatmap 스크립트 이후에 로드됨(의존 모듈 먼저 로드)');
-assert(indexHtml.indexOf('<script src="listQuickActions.js">') > indexHtml.indexOf('<script src="prTrendDetail.js">'),
+assert(indexHtml.includes('<script src="exerciseStimHeatmap.js">') && lazySrc.includes("'listQuickActions.js'"),
+  'ExerciseStimHeatmap은 즉시 로드, 이 모듈은 나중에 로드(의존 모듈 먼저 로드)');
+assert(lazySrc.indexOf("'listQuickActions.js'") > lazySrc.indexOf("'prTrendDetail.js'"),
   'PrTrendDetail 스크립트 이후에 로드됨(의존 모듈 먼저 로드)');
 assert(indexHtml.includes('id="prTrendOverlay"'), 'PR 기록 추이 시트 오버레이 등록');
 
@@ -291,7 +292,7 @@ assert(swJs.includes("'./listQuickActions.js'"), 'sw ASSETS 등록');
 assert(swJs.includes("'/listQuickActions.js'"), 'sw NETWORK_FIRST 등록');
 assert(swJs.includes("'./prTrendDetail.js'"), 'sw ASSETS에 prTrendDetail.js 등록');
 assert(swJs.includes("'/prTrendDetail.js'"), 'sw NETWORK_FIRST에 prTrendDetail.js 등록');
-assert(swJs.includes('recovr-cache-v107'), 'sw cache bump');
+assert(swJs.includes('recovr-cache-v108'), 'sw cache bump');
 
 console.log(`\n=== 최종: ${failures === 0 ? 'ALL PASSED ✓' : failures + ' FAILED ✗'} ===`);
 process.exit(failures === 0 ? 0 : 1);

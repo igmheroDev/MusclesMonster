@@ -153,9 +153,9 @@ HypeFx.destroy();
 // static wiring checks
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-assert(html.includes('hypeFx.js'), 'html script');
+assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'hypeFx.js'"), 'lazyLoader fx group');
 assert(sw.includes('hypeFx.js'), 'sw asset');
-assert(sw.includes('recovr-cache-v107'), 'sw cache v90');
+assert(sw.includes('recovr-cache-v108'), 'sw cache v90');
 
 console.log(failures === 0 ? 'HypeFx tests passed ✓' : failures + ' failed');
 process.exit(failures === 0 ? 0 : 1);

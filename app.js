@@ -297,6 +297,14 @@ function saveWorkouts(workouts) {
   return persistToStorage(STORAGE_KEY, JSON.stringify(workouts), '운동 기록');
 }
 
+// 늦게 불러오는 스크립트 묶음(lazyLoader.js)을 보장한다. 로더가 없으면(테스트 등) 그냥 통과.
+function ensureLazy(group) {
+  try {
+    if (typeof LazyScripts !== 'undefined') return LazyScripts.ensure(group);
+  } catch (_) { /* ignore */ }
+  return Promise.resolve(false);
+}
+
 function persistToStorage(key, json, what) {
   if (typeof StorageGuard !== 'undefined') return StorageGuard.setItem(key, json, { what });
   localStorage.setItem(key, json);
@@ -308,6 +316,7 @@ function persistToStorage(key, json, what) {
  * 앱 시작 시 FS API를 건드리지 않아 홈 화면 깨짐을 피합니다.
  */
 async function syncBackupAfterWorkoutSave() {
+  await ensureLazy('backup');
   if (typeof BackupOnComplete === 'undefined') return;
   try {
     await BackupOnComplete.syncAfterWorkoutSave({
@@ -490,16 +499,8 @@ function isFileSystemAccessSupported() {
   return 'showSaveFilePicker' in window;
 }
 
-async function clearBackupConnection() {
-  backupRootHandle = null;
-  localStorage.removeItem('recovr_backup_linked');
-  if (typeof BackupStorage !== 'undefined') {
-    await BackupStorage.clearBackupHandle();
-  }
-  updateBackupStatus();
-}
-
 async function linkBackupFile() {
+  await ensureLazy('backup');
   if (!isFileSystemAccessSupported()) {
     const msg = typeof BackupWriter !== 'undefined'
       ? BackupWriter.getUnsupportedBrowserMessage()
@@ -2074,6 +2075,8 @@ function switchView(viewName, opts) {
   if (navItem) navItem.classList.add('active');
 
   if (viewName === 'home') renderHome();
+  if (viewName === 'log' || viewName === 'stats') ensureLazy('quick');
+  if (viewName === 'settings') ensureLazy('backup');
   if (viewName === 'log') {
     if (logTabMode === 'list') renderLog();
     else renderCalendar();
@@ -2383,6 +2386,8 @@ function setupBackgroundSave() {
 
 
 function openModal() {
+  ensureLazy('fx');   // 저장 후 축하 화면
+  ensureLazy('live'); // 기록 중 실시간 바디맵
   editingIndex = null;
   activeSessionId = null;
   document.getElementById('modalTitle').textContent = '운동 기록 추가';
@@ -3105,17 +3110,6 @@ function clearAllData() {
       alert('삭제되었어요.');
     }
   }
-}
-
-async function onBackupReconnectResult(result) {
-  if (result && result.status === 'restored' && result.handle) {
-    backupRootHandle = result.handle;
-    localStorage.setItem('recovr_backup_linked', 'true');
-    updateBackupStatus();
-    try { await writeBackupFile(); } catch (_) { /* ignore */ }
-    return;
-  }
-  updateBackupStatus();
 }
 
 // 앱 시작 시에는 File System 권한 조회·재연결·쓰기를 하지 않습니다.

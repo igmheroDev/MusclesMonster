@@ -167,7 +167,7 @@ assert(!eshJs.includes('PrTrendDetail'), 'exerciseStimHeatmap.js 미참조(읽�
 
 console.log('=== 10. 정적 연동 검사 (index.html / sw.js) ===');
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-assert(indexHtml.includes('<script src="prTrendDetail.js"></script>'), '스크립트 등록');
+assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'prTrendDetail.js'"), '스크립트 등록(lazyLoader quick 그룹)');
 assert(indexHtml.includes('id="prTrendOverlay"'), '오버레이 등록');
 assert(indexHtml.includes('PrTrendDetail.closeOnOverlay(event)'), '오버레이 배경 클릭 핸들러 등록');
 

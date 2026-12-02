@@ -153,9 +153,9 @@ async function run() {
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
 
-  assert(html.includes('backupOnComplete.js'), 'index loads module');
+  assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'backupOnComplete.js'") && !html.includes('<script src="backupOnComplete.js"'), 'module is lazy-loaded via lazyLoader (backup group)');
   assert(sw.includes('backupOnComplete.js'), 'sw caches module');
-assert(sw.includes('recovr-cache-v107'), 'sw cache v90');
+assert(sw.includes('recovr-cache-v108'), 'sw cache v90');
   assert(app.includes('syncBackupAfterWorkoutSave'), 'app wires sync');
   assert(app.includes('BackupOnComplete.syncAfterWorkoutSave'), 'app calls module');
   assert(/function triggerAutoBackup\(\)\s*\{\s*return;\s*\}/.test(app), 'progress auto backup disabled');

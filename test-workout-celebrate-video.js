@@ -143,8 +143,8 @@ assert(sw.includes('handleCelebrateMedia') && sw.includes('cache.put(key, full.c
 assert(sw.includes('migrateCelebrateEntries'), 'sw 업데이트 시 기존 축하 영상 캐시 이전');
 const wcvSrc = fs.readFileSync(path.join(__dirname, 'workoutCelebrateVideo.js'), 'utf8');
 assert(wcvSrc.includes("posterImg.addEventListener('error'"), '포스터까지 못 받으면 깨진 이미지 숨김');
-assert(html.includes('<script src="workoutCelebrateVideo.js"></script>'), 'index.html 스크립트');
-assert(html.indexOf('workoutCelebrateVideo.js') > html.indexOf('muscleGrowthTracker.js'), '성장 모듈 다음에 로드');
+assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'workoutCelebrateVideo.js'") && html.includes('lazyLoader.js'), 'lazyLoader fx 그룹에 등록');
+assert(html.includes('<script src="muscleGrowthTracker.js">'), '성장 모듈은 즉시 로드, 축하 영상은 그 뒤(나중에) 로드');
 
 // 5) 영상 속성 (muted, playsinline, poster, 건너뛰기)
 const src = fs.readFileSync(path.join(__dirname, 'workoutCelebrateVideo.js'), 'utf8');
