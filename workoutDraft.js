@@ -209,13 +209,47 @@ const WorkoutDraft = (() => {
     if (!store) return null;
     const next = { ...(draft || {}), v: 2, savedAt: new Date(now()).toISOString() };
     try {
-      store.setItem(STORAGE_KEY, JSON.stringify(next));
+      const json = JSON.stringify(next);
+      if (typeof StorageGuard !== 'undefined' && store === (typeof localStorage !== 'undefined' ? localStorage : null)) {
+        // 저장 실패 시(공간 부족 등) 화면에 안내를 띄우고 null 반환
+        if (!StorageGuard.setItem(STORAGE_KEY, json, { what: '작성 중인 운동' })) return null;
+      } else {
+        store.setItem(STORAGE_KEY, json);
+      }
       try { store.removeItem(LEGACY_KEY); } catch (_) { /* ignore */ }
       requestPersist();
       return next;
     } catch (_) {
       return null;
     }
+  }
+
+  /**
+   * 백업 파일의 draft(작성 중 운동)를 복원한다. 내보내기/가져오기에 포함되는 값.
+   * - 이 기기에 더 최근의 작성 중 초안이 있으면 덮어쓰지 않는다.
+   * - 가져온 직후 작성 창이 불쑥 열리지 않도록 modalOpen=false 로 저장해 하단 '이어하기' 바로만 보여 준다.
+   * - 저장 시각은 가져온 시각으로 갱신(오래된 백업이어도 6시간 안에는 이어할 수 있게).
+   * @returns {'restored'|'skipped-newer-local'|'empty'|'failed'}
+   */
+  function importFromBackup(raw, opts) {
+    const imported = normalizeImported(raw, 'backup');
+    if (!imported || !hasContent(imported)) return 'empty';
+    const local = load();
+    if (local && hasContent(local)) {
+      const lt = new Date(local.savedAt || 0).getTime() || 0;
+      const it = new Date(imported.savedAt || 0).getTime() || 0;
+      if (lt > it) return 'skipped-newer-local';
+    }
+    const len = opts && Number.isFinite(opts.workoutsLength) ? opts.workoutsLength : null;
+    if (imported.editingIndex != null && len != null && !(imported.editingIndex >= 0 && imported.editingIndex < len)) {
+      imported.editingIndex = null;
+    }
+    imported.modalOpen = false;
+    delete imported.source;
+    const written = write(imported);
+    if (!written) return 'failed';
+    try { syncResumeUi(); } catch (_) { /* ignore */ }
+    return 'restored';
   }
 
   function load() {
@@ -785,6 +819,7 @@ const WorkoutDraft = (() => {
     write,
     load,
     loadAny,
+    importFromBackup,
     clear,
     collect,
     hasContent,

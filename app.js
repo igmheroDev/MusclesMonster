@@ -290,9 +290,17 @@ function loadWorkouts() {
   } catch (e) { return []; }
 }
 
+// 저장 성공 여부(true/false)를 돌려준다. 공간 부족·사생활 보호 모드 등으로 실패하면
+// StorageGuard가 화면에 빨간 안내(백업 내보내기 버튼 포함)를 띄운다.
 function saveWorkouts(workouts) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(workouts));
   // 파일 백업은 운동 「저장하기/수정 완료」에서만 수행 (앱 시작·진행중 자동저장과 분리)
+  return persistToStorage(STORAGE_KEY, JSON.stringify(workouts), '운동 기록');
+}
+
+function persistToStorage(key, json, what) {
+  if (typeof StorageGuard !== 'undefined') return StorageGuard.setItem(key, json, { what });
+  localStorage.setItem(key, json);
+  return true;
 }
 
 /**
@@ -342,6 +350,13 @@ function buildBackupPayload() {
   try {
     const missionRaw = localStorage.getItem('recovr_daily_missions_v1');
     if (missionRaw) payload.dailyMissions = JSON.parse(missionRaw);
+  } catch (_) {}
+  // 작성 중이던 운동(초안, recovr_workout_draft_v2)도 백업에 포함 — 앱이 지워져도 이어서 기록할 수 있게
+  try {
+    if (typeof WorkoutDraft !== 'undefined' && WorkoutDraft.load) {
+      const draft = (WorkoutDraft.flush && WorkoutDraft.flush()) || WorkoutDraft.load();
+      if (draft && WorkoutDraft.hasContent(draft)) payload.draft = draft;
+    }
   } catch (_) {}
   return payload;
 }
@@ -717,7 +732,7 @@ function loadSettings() {
 }
 
 function saveSettingsToStorage(settings) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  return persistToStorage(SETTINGS_KEY, JSON.stringify(settings), '설정');
 }
 
 // ============================================================
@@ -1233,6 +1248,12 @@ function renderHome() {
     if (typeof HeatmapModeTabs !== 'undefined') HeatmapModeTabs.afterHomeRender();
   } catch (e) {
     console.warn('[RECOVR] 히트맵 모드 탭 동기화 실패:', e);
+  }
+
+  try {
+    if (typeof BackupReminder !== 'undefined') BackupReminder.render();
+  } catch (e) {
+    console.warn('[RECOVR] 백업 안내 표시 실패:', e);
   }
 
   try {
@@ -2092,7 +2113,7 @@ function loadTemplates() {
 }
 
 function saveTemplates(templates) {
-  localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
+  return persistToStorage(TEMPLATES_KEY, JSON.stringify(templates), '운동 템플릿');
 }
 
 function populateTemplateSelect() {
@@ -2969,7 +2990,11 @@ function saveWorkout() {
     }
   }
 
-  saveWorkouts(workouts);
+  if (saveWorkouts(workouts) === false) {
+    // 저장 실패: 작성 창과 초안을 그대로 두어 입력한 내용이 사라지지 않게 한다.
+    alert('운동을 저장하지 못했어요.\n저장 공간이 가득 찼거나 이 브라우저에서 저장이 막혀 있어요.\n입력한 내용은 화면에 그대로 있어요. 설정 > 내보내기로 백업 파일을 먼저 저장해 주세요.');
+    return;
+  }
   editingIndex = null;
   activeSessionId = null;
   clearDraft();
@@ -2994,15 +3019,46 @@ function saveSettings() {
   renderHome();
 }
 
-function exportData() {
+// iPhone 홈 화면 앱(PWA)에서는 파일 다운로드 링크가 잘 동작하지 않을 수 있어
+// 그 경우에만 공유 시트("파일에 저장")로 내보낸다. Safari 탭·Android·PC는 기존처럼 다운로드.
+function isIosStandalone() {
+  try {
+    const ua = navigator.userAgent || '';
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    return ios && standalone;
+  } catch (_) { return false; }
+}
+
+// 성공(파일 저장/공유 완료) 시 true, 취소하면 false
+async function exportData() {
   const data = buildBackupPayload();
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const json = JSON.stringify(data, null, 2);
+  const filename = `recovr_backup_${formatDate(new Date())}.json`;
+  const blob = new Blob([json], { type: 'application/json' });
+
+  if (isIosStandalone() && typeof File === 'function' && navigator.canShare && navigator.share) {
+    try {
+      const file = new File([blob], filename, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'RECOVR 백업' });
+        if (typeof BackupReminder !== 'undefined') BackupReminder.markExported();
+        return true;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return false; // 사용자가 공유 시트를 닫음
+      /* 공유 실패 → 아래 다운로드로 */
+    }
+  }
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `recovr_backup_${formatDate(new Date())}.json`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  if (typeof BackupReminder !== 'undefined') BackupReminder.markExported();
+  return true;
 }
 
 function importData(event) {
@@ -3012,14 +3068,26 @@ function importData(event) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      if (data.workouts) saveWorkouts(data.workouts);
-      if (data.settings) saveSettingsToStorage(data.settings);
-      if (data.templates) saveTemplates(data.templates);
+      let allSaved = true;
+      if (data.workouts) allSaved = saveWorkouts(data.workouts) !== false && allSaved;
+      if (data.settings) allSaved = saveSettingsToStorage(data.settings) !== false && allSaved;
+      if (data.templates) allSaved = saveTemplates(data.templates) !== false && allSaved;
       if (data.dailyMissions) {
-        localStorage.setItem('recovr_daily_missions_v1', JSON.stringify(data.dailyMissions));
+        allSaved = persistToStorage('recovr_daily_missions_v1', JSON.stringify(data.dailyMissions), '데일리 미션') !== false && allSaved;
+      }
+      // 작성 중이던 운동(초안)도 함께 복원
+      let draftResult = 'empty';
+      if (data.draft && typeof WorkoutDraft !== 'undefined' && WorkoutDraft.importFromBackup) {
+        draftResult = WorkoutDraft.importFromBackup(data.draft, { workoutsLength: Array.isArray(data.workouts) ? data.workouts.length : loadWorkouts().length });
       }
       if (typeof UserProfile !== 'undefined') UserProfile.fillForm(loadSettings());
-      alert('데이터를 불러왔어요.');
+      if (!allSaved) {
+        alert('일부 데이터를 저장하지 못했어요. 저장 공간이 부족할 수 있어요. 기기 공간을 확보한 뒤 다시 가져와 주세요.');
+      } else {
+        let msg = '데이터를 불러왔어요.';
+        if (draftResult === 'restored') msg += '\n작성 중이던 운동도 함께 불러왔어요. 홈 아래쪽 "이어하기"에서 이어갈 수 있어요.';
+        alert(msg);
+      }
       renderHome(); renderLog(); renderStats();
     } catch (err) {
       alert('파일을 읽을 수 없어요. JSON 형식을 확인해주세요.');

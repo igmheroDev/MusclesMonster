@@ -239,7 +239,8 @@ const DailyMission = (() => {
   }
 
   function _saveData(data) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    if (typeof StorageGuard !== 'undefined') StorageGuard.setItem(STORAGE_KEY, JSON.stringify(data), { what: '데일리 미션 기록' });
+    else localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   }
 
   function _normalizeDayRecord(raw) {
