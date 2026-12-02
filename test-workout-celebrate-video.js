@@ -128,7 +128,7 @@ W.SCENE_ORDER.forEach((s) => {
   ['.mp4', '-poster.jpg'].forEach((ext) => {
     const rel = `assets/celebrate/${s}${ext}`;
     assert(fs.existsSync(path.join(__dirname, rel)), `${rel} 존재`);
-    assert(sw.includes(`'./${rel}'`), `sw ASSETS에 ${rel}`);
+    assert(!sw.includes(`'./${rel}'`), `sw ASSETS(설치 시 미리받기)에 ${rel} 없음 — 처음 재생 때 런타임 캐시`);
   });
   assert(W.videoUrl(s) === `assets/celebrate/${s}.mp4`, 'videoUrl');
 });
@@ -139,6 +139,10 @@ assert(!sw.includes("assets/celebrate/legs-back.mp4"), '旧 legs-back 에셋 제
 assert(sw.includes("'./workoutCelebrateVideo.js'"), 'sw에 모듈');
 assert(/recovr-cache-v(\d+)/.test(sw) && Number(/recovr-cache-v(\d+)/.exec(sw)[1]) >= 100, 'sw 버전 v100+');
 assert(sw.includes('206') && sw.includes('Content-Range'), 'sw Range(206) 처리');
+assert(sw.includes('handleCelebrateMedia') && sw.includes('cache.put(key, full.clone())'), 'sw 영상 런타임 캐시(처음 재생 때 저장)');
+assert(sw.includes('migrateCelebrateEntries'), 'sw 업데이트 시 기존 축하 영상 캐시 이전');
+const wcvSrc = fs.readFileSync(path.join(__dirname, 'workoutCelebrateVideo.js'), 'utf8');
+assert(wcvSrc.includes("posterImg.addEventListener('error'"), '포스터까지 못 받으면 깨진 이미지 숨김');
 assert(html.includes('<script src="workoutCelebrateVideo.js"></script>'), 'index.html 스크립트');
 assert(html.indexOf('workoutCelebrateVideo.js') > html.indexOf('muscleGrowthTracker.js'), '성장 모듈 다음에 로드');
 

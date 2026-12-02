@@ -1,5 +1,5 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v102';
+const CACHE_NAME = 'recovr-cache-v103';
 const ASSETS = [
   './',
   './index.html',
@@ -57,38 +57,6 @@ const ASSETS = [
   './muscleGrowthTracker.js',
   './muscleGrowthDetail.js',
   './workoutCelebrateVideo.js',
-  './assets/celebrate/chest.mp4',
-  './assets/celebrate/chest-poster.jpg',
-  './assets/celebrate/shoulder.mp4',
-  './assets/celebrate/shoulder-poster.jpg',
-  './assets/celebrate/biceps.mp4',
-  './assets/celebrate/biceps-poster.jpg',
-  './assets/celebrate/triceps.mp4',
-  './assets/celebrate/triceps-poster.jpg',
-  './assets/celebrate/forearms.mp4',
-  './assets/celebrate/forearms-poster.jpg',
-  './assets/celebrate/lats.mp4',
-  './assets/celebrate/lats-poster.jpg',
-  './assets/celebrate/traps.mp4',
-  './assets/celebrate/traps-poster.jpg',
-  './assets/celebrate/lower_back.mp4',
-  './assets/celebrate/lower_back-poster.jpg',
-  './assets/celebrate/abs.mp4',
-  './assets/celebrate/abs-poster.jpg',
-  './assets/celebrate/obliques.mp4',
-  './assets/celebrate/obliques-poster.jpg',
-  './assets/celebrate/quads.mp4',
-  './assets/celebrate/quads-poster.jpg',
-  './assets/celebrate/adductors.mp4',
-  './assets/celebrate/adductors-poster.jpg',
-  './assets/celebrate/glutes.mp4',
-  './assets/celebrate/glutes-poster.jpg',
-  './assets/celebrate/hamstrings.mp4',
-  './assets/celebrate/hamstrings-poster.jpg',
-  './assets/celebrate/calves.mp4',
-  './assets/celebrate/calves-poster.jpg',
-  './assets/celebrate/cardio.mp4',
-  './assets/celebrate/cardio-poster.jpg',
   './youtubeSearchLink.js',
   './navTabHighlight.js',
   './heatmapModeTabs.js',
@@ -103,6 +71,10 @@ const ASSETS = [
   './icon-192.png',
   './icon-512.png',
 ];
+
+// 축하 영상(mp4)·포스터는 설치 때 미리 받지 않는다(약 12MB).
+// 처음 재생할 때 handleCelebrateMedia(영상) / 기본 캐시 핸들러(포스터)가
+// 런타임 캐시에 저장하고, 그 뒤로는 오프라인에서도 재생된다.
 
 const NETWORK_FIRST_PATHS = [
   '/index.html',
@@ -187,11 +159,33 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// 이전 버전 캐시에 이미 받아 둔 축하 영상·포스터는 새 캐시로 옮겨서,
+// 업데이트 후에도 오프라인 재생이 끊기지 않게 한다(다시 받지 않음).
+const CELEBRATE_PATH_RE = /\/assets\/celebrate\/[^/]+\.(mp4|jpg)$/;
+
+async function migrateCelebrateEntries(keys) {
+  try {
+    const next = await caches.open(CACHE_NAME);
+    for (const key of keys) {
+      if (key === CACHE_NAME) continue;
+      const old = await caches.open(key);
+      const reqs = await old.keys();
+      for (const req of reqs) {
+        if (!CELEBRATE_PATH_RE.test(new URL(req.url).pathname)) continue;
+        if (await next.match(req)) continue;
+        const res = await old.match(req);
+        if (res && res.status === 200) await next.put(req, res);
+      }
+    }
+  } catch (e) { /* 옮기지 못해도 처음 재생 때 다시 받는다 */ }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then(async (keys) => {
+      await migrateCelebrateEntries(keys);
+      await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
+    })
   );
   self.clients.claim();
 });
