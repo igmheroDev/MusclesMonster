@@ -122,7 +122,7 @@ ok(html.indexOf('storageGuard.js') < html.indexOf('src="app.js"'), 'storageGuard
 ok(html.includes('id="backupReminderHost"') && html.includes('backupReminder.js') && html.includes('id="lastBackupInfo"'), 'index.html에 알림 자리/스크립트/설정 표시 연결');
 const swjs = read('sw.js');
 ok(swjs.split('storageGuard.js').length - 1 >= 2 && swjs.split('backupReminder.js').length - 1 >= 2, 'sw.js 미리받기 + 네트워크 우선 목록에 신규 파일 포함');
-ok(/recovr-cache-v109/.test(swjs), 'SW 캐시 v107');
+ok(/recovr-cache-v110/.test(swjs), 'SW 캐시 v107');
 // Android 자동 백업 경로는 그대로
 ok(/async function writeBackupFile\(\)[\s\S]{0,300}buildBackupPayload\(\)/.test(app), 'Android 자동 백업은 같은 payload 사용(초안 포함)');
 
