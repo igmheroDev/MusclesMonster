@@ -35,6 +35,9 @@ const ExercisePicker = (() => {
     { id: 'cable',      label: '케이블' },
     { id: 'bodyweight', label: '맨몸' },
     { id: 'kettlebell', label: '케틀벨' },
+    { id: 'band',       label: '밴드' },
+    { id: 'ezbar',      label: '이지바' },
+    { id: 'landmine',   label: '랜드마인' },
     { id: 'other',      label: '기타' },
   ];
 
@@ -109,6 +112,9 @@ const ExercisePicker = (() => {
 
     // 사전에 없는 이름(직접 입력)만 이름으로 추측
     const n = String(name || '').toLowerCase();
+    if (/랜드마인/.test(n)) return 'landmine';
+    if (/이지바|ez\s?바|ez-?bar/.test(n)) return 'ezbar';
+    if (/밴드|튜브/.test(n)) return 'band';
     if (/머신|레그프레스|스미스/.test(n)) return 'machine';
     if (/케이블|로프|풀다운/.test(n)) return 'cable';
     if (/덤벨/.test(n)) return 'dumbbell';
