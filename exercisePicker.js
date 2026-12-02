@@ -80,7 +80,12 @@ const ExercisePicker = (() => {
   }
 
   // ── 부위·도구 분류 ─────────────────────────────────────────
+  // 운동 사전(ExerciseCatalog)에 저장된 값이 있으면 그것을 그대로 쓰고,
+  // 없는 이름(직접 입력)만 아래 이름 추측으로 넘어간다.
   function getPrimaryCategory(name) {
+    const stored = (typeof ExerciseCatalog !== 'undefined') ? ExerciseCatalog.getPrimaryMuscle(name) : null;
+    if (stored) return ARM_MUSCLES.has(stored) ? 'arms' : stored;
+
     const muscles = typeof getMusclesFromExerciseName === 'function'
       ? getMusclesFromExerciseName(name) : [];
     const activities = typeof getActivityTagsFromExerciseName === 'function'
@@ -99,12 +104,16 @@ const ExercisePicker = (() => {
   }
 
   function getEquipmentType(name) {
-    const n = name.toLowerCase();
-    if (/머신|머신|프레스 머신|레그프레스|풀다운|스미스/.test(n)) return 'machine';
-    if (/바벨|백 스쿼트|데드리프트|밀리터리/.test(n)) return 'barbell';
+    const stored = (typeof ExerciseCatalog !== 'undefined') ? ExerciseCatalog.getEquipment(name) : null;
+    if (stored) return stored;
+
+    // 사전에 없는 이름(직접 입력)만 이름으로 추측
+    const n = String(name || '').toLowerCase();
+    if (/머신|레그프레스|스미스/.test(n)) return 'machine';
+    if (/케이블|로프|풀다운/.test(n)) return 'cable';
     if (/덤벨/.test(n)) return 'dumbbell';
-    if (/케이블|로프/.test(n)) return 'cable';
     if (/케틀벨/.test(n)) return 'kettlebell';
+    if (/바벨|백 스쿼트|데드리프트|밀리터리|벤치\s?프레스|오버헤드 프레스/.test(n)) return 'barbell';
     if (/맨몸|푸시업|풀업|턱걸이|플랭크|딥스|버피|줄넘기|걷기|러닝|달리기/.test(n)) return 'bodyweight';
     return 'other';
   }
@@ -374,6 +383,10 @@ const ExercisePicker = (() => {
   }
 
   return {
+    getPrimaryCategory,
+    getEquipmentType,
+    getCatalog,
+    getFilteredList,
     init,
     open,
     close,

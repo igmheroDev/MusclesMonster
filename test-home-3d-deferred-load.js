@@ -28,7 +28,7 @@ ok(/state\.io\.disconnect\(\)/.test(body), '정리 시 IntersectionObserver 해�
 ok(/getRenderStats/.test(body), '렌더 통계 노출(검증용)');
 
 // 서비스워커
-ok(/recovr-cache-v104/.test(sw), 'SW 캐시 v104');
+ok(/recovr-cache-v105/.test(sw), 'SW 캐시 v104');
 
 if (failed) { console.log(`=== 최종: ${failed} FAILED ✗ ===`); process.exit(1); }
 console.log('=== 최종: ALL PASSED ✓ ===');

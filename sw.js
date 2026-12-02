@@ -1,8 +1,9 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v104';
+const CACHE_NAME = 'recovr-cache-v105';
 const ASSETS = [
   './',
   './index.html',
+  './exerciseCatalog.js',
   './app.js',
   './userProfile.js',
   './workoutUtils.js',
@@ -90,6 +91,7 @@ const NETWORK_FIRST_PATHS = [
   '/pwaUpdate.js',
   '/workoutGoals.js',
   '/muscleHeatmap.js',
+  '/exerciseCatalog.js',
   '/exerciseMuscleMap.js',
   '/exerciseStimHeatmap.js',
   '/bodyMap3d.js',

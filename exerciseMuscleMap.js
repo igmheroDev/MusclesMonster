@@ -43,7 +43,7 @@ const ExerciseMuscleMap = (() => {
     '원암 덤벨 로우': { back: 3, biceps: 2, core: 1 },
     '데드리프트': { back: 3, hamstrings: 3, quads: 2, core: 2, forearms: 2 },
     '루마니안 데드리프트': { hamstrings: 3, back: 2, core: 2, forearms: 1 },
-    '헥스 바 데드리프트': { quads: 3, hamstrings: 2, back: 2, core: 2 },
+    '헥스 바 데드리프트': { back: 3, quads: 3, hamstrings: 2, core: 2, forearms: 1 },
     '백 익스텐션': { back: 3, hamstrings: 2, core: 1 },
     'T바 로우': { back: 3, biceps: 2, core: 1 },
     '티바 로우': { back: 3, biceps: 2, core: 1 },
@@ -162,6 +162,16 @@ const ExerciseMuscleMap = (() => {
     '파머스 워크': { forearms: 3, core: 2, shoulder: 1 },
     '리버스 리스트 컬': { forearms: 3 },
     '바 행잉': { forearms: 3, back: 1 },
+
+    // 기능성 / 전신 (주 부위를 명시: 이전에는 자극 데이터가 없었음)
+    '슬레드 푸시': { quads: 3, hamstrings: 2, calves: 2, core: 1 },
+    '슬레드 풀': { hamstrings: 3, back: 2, forearms: 1, core: 1 },
+    '메디신볼 슬램': { core: 3, shoulder: 2, back: 1 },
+    '케틀벨 클린': { hamstrings: 3, back: 2, shoulder: 2, core: 1, forearms: 2 },
+    '케틀벨 스내치': { hamstrings: 3, shoulder: 2, back: 2, core: 1, forearms: 2 },
+    '터키시 겟업': { core: 3, shoulder: 2, forearms: 1 },
+    // 유산소(러닝·사이클 등)·스트레칭/모빌리티·배틀로프(유산소)는
+    // 근육 회복 계산에서 제외하는 활동이라 의도적으로 자극 프로필을 두지 않음.
   };
 
   function normalizeKey(name) {
