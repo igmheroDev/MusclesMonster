@@ -40,7 +40,7 @@ assert(!hbmd.includes('history.pushState'), 'detail does not push its own histor
 console.log('=== 2. Overlay registry covers main sheets ===');
 ['wcvOverlay', 'wcmOverlay', 'hbmdOverlay', 'eshMuscleOverlay', 'eshExerciseOverlay',
   'modalOverlay', 'exPickerOverlay', 'aiChatOverlay', 'mgdOverlay', 'prTrendOverlay',
-  'cqaOverlay', 'celebrateFxOverlay', 'rest-timer-overlay'].forEach((id) => {
+  'cqaOverlay', 'celebrateFxOverlay', 'rest-timer-overlay', 'workoutDraftConfirm'].forEach((id) => {
   assert(src.includes(id), `tracks ${id}`);
 });
 
