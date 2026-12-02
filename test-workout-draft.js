@@ -173,7 +173,7 @@ console.log('=== 6. source wiring ===');
   assert(indexHtml.includes('작성 취소'), 'cancel label');
   assert(sw.includes('workoutDraft.js'), 'sw caches module');
   assert(sw.includes("'/workoutDraft.js'"), 'sw network-first includes module');
-  assert(sw.includes('recovr-cache-v100'), 'sw cache v100');
+  assert(sw.includes('recovr-cache-v101'), 'sw cache v100');
   assert(app.includes('WorkoutDraft.init()'), 'app inits module before resume');
   assert(app.includes('document.addEventListener(\'freeze\''), 'background save listens freeze');
   assert(app.includes('cancelWorkoutDraft'), 'cancel helper exists');

@@ -198,6 +198,7 @@ devs = [('iPhone13', 'iPhone 13 · 390'), ('Pixel5', 'Pixel 5 · 412')]
 cases = [
     ('partial', '입력 중'),
     ('restored', '새로고침 후 복원'),
+    ('after-save-celebrate', '복원 초안 저장 후 축하 영상'),
     ('after-save-reload', '저장 후 초안 없음'),
     ('discard-restored', '다시 입력 후 복원'),
     ('after-discard', '새로 시작'),
@@ -251,7 +252,7 @@ print(outp)
 (async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME || '/usr/bin/google-chrome',
-    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
+    args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const { server, base } = await startServer();
   const report = { root: ROOT, out: OUT, devices: {} };
@@ -287,7 +288,25 @@ print(outp)
       await page.screenshot({ path: path.join(OUT, `${dev.name}-restored.png`) });
 
       await page.locator('#saveBtn').tap();
-      await sleep(500);
+      const wcv = await waitFor(page, async () => {
+        return page.evaluate(() => {
+          const el = document.getElementById('wcvOverlay');
+          if (!(el && el.classList.contains('show'))) return null;
+          return {
+            show: true,
+            scene: el.dataset.scene || '',
+            headline: (el.querySelector('.wcv-headline') || {}).textContent || '',
+            highlight: (el.querySelector('.wcv-highlight') || {}).textContent || '',
+            stats: el.querySelectorAll('.wcv-stat-val').length,
+            chips: el.querySelectorAll('.wcv-chip').length,
+            text: (el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 240),
+          };
+        });
+      }, 4000);
+      const celebrateOk = !!(wcv && wcv.show);
+      r.checks.push({ name: 'celebrate overlay shows after saving restored draft', ok: celebrateOk, state: wcv });
+      if (!celebrateOk) failed += 1;
+      await page.screenshot({ path: path.join(OUT, `${dev.name}-after-save-celebrate.png`) });
       await hideCelebrate(page);
       st = await draftState(page);
       const savedOk = !st.modal && !st.hasDraft;
