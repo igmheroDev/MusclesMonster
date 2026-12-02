@@ -7,7 +7,9 @@
  * - 설치 직후 캐시 크기(전체/축하 파일) + 서버가 받은 mp4 요청 수
  * - 저장 버튼 탭 → 영상 재생 → 그 장면만 캐시에 들어감
  * - 두 번째 로드 / 오프라인: 본 장면은 재생, 안 본 장면은 포스터·문구 폴백
- * - MIGRATE=<이전버전 rootDir>: 이전 버전으로 설치 후 같은 origin에서 새 버전으로 교체 → 기존 영상 캐시 이전 확인
+ * - MIGRATE=<이전버전 rootDir>: 이전(무버전 URL) 설치 후 같은 origin에서 새 버전으로 교체
+ *   → 구버전 축하 캐시는 새 캐시로 안 넘어감, 오프라인에서 구영상 재생 안 됨
+ * - 항상: 현재 캐시에 무버전 chest.mp4(구영상)를 심어 둔 뒤 ?v= 요청이 구영상을 주지 않는지 확인
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,8 +75,11 @@ async function cacheInfo(page) {
         const res = await c.match(req);
         const size = (await res.clone().blob()).size;
         out.entries += 1; out.totalBytes += size;
-        const pth = new URL(req.url).pathname;
-        if (pth.includes('/assets/celebrate/')) { out.celebrateBytes += size; out.celebrate.push(pth.split('/').pop()); }
+        const u = new URL(req.url);
+        if (u.pathname.includes('/assets/celebrate/')) {
+          out.celebrateBytes += size;
+          out.celebrate.push(u.pathname.split('/').pop() + u.search);
+        }
       }
     }
     return out;
@@ -186,6 +191,59 @@ async function closeOverlays(page) {
       await ctx.close();
     }
 
+    // 구버전 캐시(무버전 chest.mp4)가 남아 있어도 새 ?v= URL은 구영상을 주지 않는다
+    {
+      const dev = devs[0];
+      hits.mp4 = 0; hits.poster = 0; hits.mp4Urls = [];
+      const ctx = await browser.newContext({ ...devices[dev.device], hasTouch: true, isMobile: true,
+        serviceWorkers: 'allow', locale: 'ko-KR', timezoneId: 'Asia/Seoul', colorScheme: 'dark' });
+      const page = await ctx.newPage();
+      const errs = []; page.on('pageerror', (e) => errs.push('pageerror: ' + String(e)));
+      await page.goto(base + '/index.html', { waitUntil: 'load' });
+      await sleep(1500);
+      await swReady(page);
+      const STALE = 'STALE-OLD-CHEST-VIDEO';
+      await page.evaluate(async (stale) => {
+        const oldUrl = location.origin + '/assets/celebrate/chest.mp4';
+        const body = new Response(stale, { status: 200, headers: { 'Content-Type': 'video/mp4', 'Content-Length': String(stale.length) } });
+        await (await caches.open('recovr-cache-v110')).put(oldUrl, body.clone());
+        const keys = await caches.keys();
+        const current = keys.find((k) => k !== 'recovr-cache-v110') || keys[0];
+        await (await caches.open(current)).put(oldUrl, body.clone());
+      }, STALE);
+      const before = hits.mp4;
+      const info = await page.evaluate(async (stale) => {
+        const ver = (window.WorkoutCelebrateVideo && WorkoutCelebrateVideo.CELEBRATE_ASSET_VERSION) || 'shoujo1';
+        const url = WorkoutCelebrateVideo.videoUrl('chest');
+        const res = await fetch(url);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const head = new TextDecoder().decode(buf.slice(0, stale.length));
+        const keys = await caches.keys();
+        const celebrate = [];
+        for (const k of keys) {
+          const c = await caches.open(k);
+          for (const req of await c.keys()) {
+            const u = new URL(req.url);
+            if (u.pathname.endsWith('/chest.mp4')) celebrate.push({ cache: k, search: u.search, url: req.url });
+          }
+        }
+        return { status: res.status, size: buf.length, head, url, ver, celebrate, cacheNames: keys };
+      }, STALE);
+      report.staleUpgrade = {
+        device: dev.name,
+        videoUrl: info.url,
+        status: info.status,
+        size: info.size,
+        servedStale: info.head === STALE,
+        fetchedFromNetwork: hits.mp4 > before,
+        cacheNames: info.cacheNames,
+        chestEntries: info.celebrate,
+        errors: errs,
+        ok: info.status === 200 && info.head !== STALE && info.size > STALE.length && info.url.includes('?v='),
+      };
+      await ctx.close();
+    }
+
     if (OLD_ROOT) {
       // 이전 버전(영상 전부 미리받기)으로 설치 → 새 버전으로 교체 → 영상 캐시 이전 확인
       const dev = devs[0];
@@ -196,6 +254,10 @@ async function closeOverlays(page) {
       await page.addInitScript((data) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('recovr_workouts_v1', JSON.stringify(data)); localStorage.setItem('__seeded', '1'); } }, seed());
       await page.goto(base + '/index.html', { waitUntil: 'load' }); await sleep(1500);
       await swReady(page);
+      // 구버전에서 가슴 영상을 한 번 재생해 무버전 URL로 캐시에 남긴다
+      await page.evaluate(() => WorkoutCelebrateVideo.show({ scene: 'chest', pct: 2.8 }, { force: true }));
+      await sleep(2500);
+      await closeOverlays(page);
       const old = await cacheInfo(page);
       currentRoot = ROOT; // 같은 origin에서 새 버전 배포
       await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); await reg.update(); });
@@ -209,8 +271,10 @@ async function closeOverlays(page) {
       await sleep(2000);
       const st = await state(page);
       await page.screenshot({ path: path.join(OUT, `${TAG}-migrate-offline-lats-2s.png`) });
-      report.migrate = { oldRoot: OLD_ROOT, old: { keys: old.keys, totalBytes: old.totalBytes, celebrateCount: old.celebrate.length },
-        afterUpdate: { keys: info.keys, totalBytes: info.totalBytes, celebrateCount: info.celebrate.length, celebrateBytes: info.celebrateBytes }, offlinePlay: st, errors: errs };
+      const leftoverOld = (info.celebrate || []).filter((n) => !String(n).includes('?v='));
+      report.migrate = { oldRoot: OLD_ROOT, old: { keys: old.keys, totalBytes: old.totalBytes, celebrateCount: old.celebrate.length, celebrate: old.celebrate },
+        afterUpdate: { keys: info.keys, totalBytes: info.totalBytes, celebrateCount: info.celebrate.length, celebrateBytes: info.celebrateBytes, celebrate: info.celebrate, leftoverUnversioned: leftoverOld },
+        offlinePlay: st, unversionedNotMigrated: leftoverOld.length === 0, errors: errs };
       await ctx.close();
     }
   } finally {

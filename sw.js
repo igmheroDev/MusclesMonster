@@ -1,5 +1,7 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v110';
+const CACHE_NAME = 'recovr-cache-v111';
+// 축하 영상 URL 버전. 파일명이 같아도 예전 캐시를 쓰지 않게 한다.
+const CELEBRATE_ASSET_VERSION = 'shoujo1';
 const ASSETS = [
   './',
   './index.html',
@@ -167,9 +169,19 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// 이전 버전 캐시에 이미 받아 둔 축하 영상·포스터는 새 캐시로 옮겨서,
-// 업데이트 후에도 오프라인 재생이 끊기지 않게 한다(다시 받지 않음).
+// 이전 버전 캐시에 이미 받아 둔 축하 영상·포스터는 새 캐시로 옮긴다.
+// 단, 현재 CELEBRATE_ASSET_VERSION(?v=)과 맞는 항목만 옮긴다.
+// 파일명이 같은 예전 영상(버전 쿼리 없음/다른 버전)은 버려서 업데이트 후 새 영상을 받게 한다.
 const CELEBRATE_PATH_RE = /\/assets\/celebrate\/[^/]+\.(mp4|jpg)$/;
+
+function isCurrentCelebrateAsset(url) {
+  try {
+    const u = typeof url === 'string' ? new URL(url) : new URL(url.url || url);
+    return CELEBRATE_PATH_RE.test(u.pathname) && u.searchParams.get('v') === CELEBRATE_ASSET_VERSION;
+  } catch (e) {
+    return false;
+  }
+}
 
 async function migrateCelebrateEntries(keys) {
   try {
@@ -179,7 +191,7 @@ async function migrateCelebrateEntries(keys) {
       const old = await caches.open(key);
       const reqs = await old.keys();
       for (const req of reqs) {
-        if (!CELEBRATE_PATH_RE.test(new URL(req.url).pathname)) continue;
+        if (!isCurrentCelebrateAsset(req.url)) continue;
         if (await next.match(req)) continue;
         const res = await old.match(req);
         if (res && res.status === 200) await next.put(req, res);
@@ -252,8 +264,10 @@ async function rangeResponseFrom(response, rangeHeader) {
 async function handleCelebrateMedia(request) {
   const range = request.headers.get('Range');
   const cache = await caches.open(CACHE_NAME);
+  // 쿼리(?v=)까지 포함해 찾고, ignoreSearch는 쓰지 않는다.
+  // 같은 파일명의 예전 캐시(버전 없음)를 새 URL에 붙여 주면 안 된다.
   const key = request.url.split('#')[0];
-  let cached = await cache.match(key, { ignoreSearch: true });
+  let cached = await cache.match(key);
   if (!cached) {
     try {
       // Range 없이 전체 파일을 받아 캐시해 둔다 (206은 캐시 불가)

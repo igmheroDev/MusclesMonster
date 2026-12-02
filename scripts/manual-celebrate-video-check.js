@@ -251,7 +251,8 @@ async function state(page) {
       await sw.page.reload({ waitUntil: 'load' });
       await sleep(1500);
       const rangeProbe = await sw.page.evaluate(async () => {
-        const r = await fetch('assets/celebrate/lats.mp4', { headers: { Range: 'bytes=100-199' } });
+        const u = (window.WorkoutCelebrateVideo && WorkoutCelebrateVideo.videoUrl('lats')) || 'assets/celebrate/lats.mp4?v=shoujo1';
+        const r = await fetch(u, { headers: { Range: 'bytes=100-199' } });
         return { status: r.status, contentRange: r.headers.get('Content-Range'), len: (await r.arrayBuffer()).byteLength };
       });
       await sw.page.evaluate(() => WorkoutCelebrateVideo.show({ scene: 'lats', pct: 0.9 }, { force: true }));
