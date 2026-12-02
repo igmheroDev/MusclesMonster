@@ -137,7 +137,7 @@ assert(!sw.includes("assets/celebrate/arms.mp4"), '旧 arms 에셋 제거');
 assert(!sw.includes("assets/celebrate/legs-front.mp4"), '旧 legs-front 에셋 제거');
 assert(!sw.includes("assets/celebrate/legs-back.mp4"), '旧 legs-back 에셋 제거');
 assert(sw.includes("'./workoutCelebrateVideo.js'"), 'sw에 모듈');
-assert(/recovr-cache-v(\d+)/.test(sw) && Number(/recovr-cache-v(\d+)/.exec(sw)[1]) >= 98, 'sw 버전 v98+');
+assert(/recovr-cache-v(\d+)/.test(sw) && Number(/recovr-cache-v(\d+)/.exec(sw)[1]) >= 100, 'sw 버전 v100+');
 assert(sw.includes('206') && sw.includes('Content-Range'), 'sw Range(206) 처리');
 assert(html.includes('<script src="workoutCelebrateVideo.js"></script>'), 'index.html 스크립트');
 assert(html.indexOf('workoutCelebrateVideo.js') > html.indexOf('muscleGrowthTracker.js'), '성장 모듈 다음에 로드');
@@ -149,6 +149,94 @@ assert(src.includes('poster="${posterUrl(scene)}"'), 'video poster');
 assert(src.includes('건너뛰기') && src.includes('확인'), '건너뛰기/확인 버튼');
 assert(src.includes('prefers-reduced-motion'), 'reduced motion 처리');
 assert(src.includes('오늘의 성장') && src.includes('오늘의 운동'), '오늘의 성장/운동 문구');
+assert(src.includes('wcv-chips') && src.includes('wcv-headline') && src.includes('wcv-stat'), '왼쪽 칼럼·칩 마크업');
+assert(src.includes('linear-gradient(90deg') && src.includes('wcv-fade'), '왼쪽 그라데이션·순차 페이드');
+assert(src.includes('wcv-confetti') && src.includes('wcv-reduced'), '컨페티·reduced motion 클래스');
+assert(src.includes("options.reveal") || src.includes('o.reveal'), 'reveal 옵션');
+
+// 6) 세션 통계 / 전체 부위 칩
+const statsWk = {
+  date: '2026-12-02',
+  duration: 55,
+  type: 'upper',
+  exercises: [
+    { name: '벤치', weight: 80, reps: 8, sets: 4, setDetails: Array.from({ length: 4 }, () => ({ weight: 80, reps: 8, completed: true })) },
+    { name: '러닝', mode: 'duration', durationMin: 20, cardioMetrics: { calories: 180 } },
+  ],
+};
+const st = W.sessionStats(statsWk, [{ inProgress: false }, { inProgress: false }], { cardioMinutes: 20 });
+assert(st.volume === 2560, `볼륨 80*8*4=${st.volume}`);
+assert(st.sets === 4, `세트 ${st.sets}`);
+assert(st.durationMin === 55 && st.cardioMinutes === 20, `시간/유산소 ${JSON.stringify(st)}`);
+assert(st.calories === 180, `기록된 칼로리만 ${st.calories}`);
+assert(st.workoutCount === 2, `운동 횟수 ${st.workoutCount}`);
+const noCal = W.sessionStats({ duration: 40, exercises: [{ name: '벤치', weight: 60, reps: 8, sets: 3 }] }, [], { workoutCount: 1, cardioMinutes: 0 });
+assert(noCal.calories === 0 && noCal.volume === 1440 && noCal.sets === 3, `추정 칼로리는 넣지 않음 ${JSON.stringify(noCal)}`);
+
+// 성장+자극+유산소 혼합 — 정렬(성장↓, 자극, 유산소) / 칩은 대표 부위 제외
+const mixedLoads = { chest: 8, biceps: 5, triceps: 4, shoulder: 3 };
+const mixedGrowth = { chest: 2.8, biceps: 1.2 };
+p = W.pickScene(wk, [{ inProgress: false }], {
+  loads: mixedLoads,
+  growthFn: (_ws, m) => (mixedGrowth[m] != null ? { growthPct: mixedGrowth[m] } : null),
+  cardioMinutes: 30,
+  workoutCount: 12,
+  stats: undefined,
+});
+// 볼륨은 wk 운동(이름만 있는 x)이라 0일 수 있음 — items/scene 검증
+assert(p && p.scene === 'chest' && p.pct === 2.8, `혼합 대표 가슴 ${JSON.stringify(p && { scene: p.scene, pct: p.pct })}`);
+const itemText = (p.items || []).map((it) => it.text);
+assert(itemText[0] === '가슴 +2.8%' && itemText[1] === '이두 +1.2%', `성장 우선 정렬 ${itemText}`);
+assert(itemText.includes('삼두 자극') && itemText.includes('어깨 자극'), `자극 칩 ${itemText}`);
+assert(itemText[itemText.length - 1] === '유산소 30분', `유산소 칩 맨 뒤 ${itemText}`);
+let copy = W.overlayCopy(Object.assign({}, p, { workoutCount: 12, stats: { volume: 7378, sets: 27, durationMin: 55, cardioMinutes: 30, calories: 337, workoutCount: 12 } }));
+assert(copy.headline === '12번째 운동을 완료했어요', `제목 ${copy.headline}`);
+assert(JSON.stringify(copy.headlineLines) === JSON.stringify(['12번째 운동을', '완료했어요']), '제목 두 줄');
+assert(copy.highlight.text === '가슴 +2.8%' && copy.highlight.color === '#b8ff3d', `하이라이트 ${JSON.stringify(copy.highlight)}`);
+assert(copy.chips.every((c) => c.text !== '가슴 +2.8%'), '칩에서 대표 부위 제외');
+assert(copy.chips.map((c) => c.text).join(',') === '이두 +1.2%,삼두 자극,어깨 자극,유산소 30분', `나머지 칩 ${copy.chips.map((c)=>c.text)}`);
+assert(copy.chips[0].color === '#1aa88a' && copy.chips.find((c) => c.text === '삼두 자극').color === '#1aa88a', '1.2%/자극은 청록');
+assert(copy.stats.map((s) => s.key).join(',') === 'volume,sets,duration,cardio,calories', `통계 키 ${copy.stats.map((s)=>s.key)}`);
+assert(copy.stats[0].value === '7,378' && copy.stats[0].unit === 'kg', `볼륨 포맷 ${JSON.stringify(copy.stats[0])}`);
+assert(copy.stats.find((s) => s.key === 'calories').unit === 'kcal', '칼로리 단위');
+
+// 근육 1개 — 추가 칩 없음
+copy = W.overlayCopy({ scene: 'chest', label: '가슴', pct: 1.8, items: [{ scene: 'chest', label: '가슴', pct: 1.8, text: '가슴 +1.8%', color: '#b8ff3d', kind: 'growth' }], stats: { volume: 1000, sets: 8, durationMin: 40 } });
+assert(copy.headline === '오늘 운동 완료!', `횟수 없으면 기본 제목 ${copy.headline}`);
+assert(copy.chips.length === 0 && copy.moreCount === 0, '한 부위는 칩 없음');
+assert(copy.stats.length === 3 && !copy.stats.some((s) => s.key === 'calories' || s.key === 'cardio'), '기록 없는 칼로리/유산소 생략');
+
+// 많이 단련한 날 — 12개 넘어가면 +N
+const manyItems = W.SCENE_ORDER.filter((s) => s !== 'cardio').map((s, i) => ({
+  scene: s, label: W.SCENES[s].label, pct: i === 0 ? 2.1 : null,
+  text: i === 0 ? `${W.SCENES[s].label} +2.1%` : `${W.SCENES[s].label} 자극`,
+  color: i === 0 ? '#b8ff3d' : '#1aa88a',
+  kind: i === 0 ? 'growth' : 'stimulus',
+}));
+manyItems.push({ scene: 'cardio', label: '유산소', minutes: 15, text: '유산소 15분', color: '#1aa88a', kind: 'cardio' });
+copy = W.overlayCopy({ scene: 'chest', label: '가슴', pct: 2.1, items: manyItems, workoutCount: 93 });
+assert(copy.headline.startsWith('93번째'), '93번째 제목');
+assert(copy.chips.length === W.CHIP_CAP - 1, `칩 상한 ${copy.chips.length}`);
+assert(copy.moreCount === (manyItems.length - 1) - (W.CHIP_CAP - 1), `+N ${copy.moreCount}`);
+assert(copy.moreCount >= 1, '넘치면 +N');
+
+// 유산소만
+p = W.pickScene({ date: '2026-12-02', type: 'cardio', duration: 30, exercises: [] }, [], { loads: {}, growthFn: null, workoutCount: 5 });
+copy = W.overlayCopy(p);
+assert(p.source === 'cardio' && copy.highlight.text === '유산소 30분', '유산소만 하이라이트');
+assert(copy.chips.length === 0, '유산소만이면 추가 칩 없음');
+assert(copy.headline === '5번째 운동을 완료했어요', `유산소 제목 ${copy.headline}`);
+assert(copy.stats.some((s) => s.key === 'duration' && s.value === '30'), `유산소 운동 시간 ${JSON.stringify(copy.stats)}`);
+assert(!copy.stats.some((s) => s.key === 'calories'), '기록 없는 칼로리 없음');
+
+// 같은 장면(전/측/후면 삼각)은 칩 하나로
+p = W.pickScene(wk, [], {
+  loads: { front_delts: 2, side_delts: 3, rear_delts: 1, chest: 4 },
+  growthFn: (_ws, m) => (m === 'side_delts' ? { growthPct: 1.6 } : (m === 'chest' ? { growthPct: 1.1 } : null)),
+});
+assert(p.scene === 'shoulder' && p.pct === 1.6, `어깨 성장이 대표 ${JSON.stringify({scene:p.scene,pct:p.pct})}`);
+assert((p.items || []).filter((it) => it.scene === 'shoulder').length === 1, '어깨 칩 하나');
+assert(p.items.find((it) => it.scene === 'shoulder').text === '어깨 +1.6%', '어깨 성장 문구');
 
 if (failures) {
   console.error(`\n${failures} failure(s)`);

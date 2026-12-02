@@ -6,6 +6,8 @@
 // - 성장 데이터 없으면: 이번 세션에서 가장 많이 자극한 개별 부위
 // - 근력 부위가 없고 유산소 분이 있으면: 유산소 장면
 // - 아무것도 없으면: 건너뜀
+// 오버레이: 왼쪽 칼럼에 완료 횟수 제목, 세션 통계, 최고 성장 한 줄,
+// 하단 왼쪽에 오늘 운동한 모든 부위의 성장/자극 칩.
 // 기존 운동 완료 요약(WorkoutCompleteMap)은 그대로 아래에 뜨고,
 // 이 영상 오버레이가 닫히면 그대로 보인다. 다른 모듈은 수정하지 않는다.
 // ============================================================
@@ -22,6 +24,7 @@ const WorkoutCelebrateVideo = (() => {
   const COOLDOWN_MS = 1800;
   const SAVE_DELAY_MS = 120;
   const RECENT_SAVE_MS = 15000;
+  const CHIP_CAP = 12;
 
   // 장면(영상) → 부위 키 (bodyMap3d KO_LABELS 키 + app.js MUSCLE_ORDER 키)
   // 고유 근육 15개 + 유산소. 어깨 세부(전/측/후면)와 core/abs는 같은 장면으로 묶는다.
@@ -56,6 +59,14 @@ const WorkoutCelebrateVideo = (() => {
     (SCENES[scene].muscles || []).forEach((m) => { MUSCLE_TO_SCENE[m] = scene; });
   });
 
+  const STAT_ICONS = {
+    volume: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M1.5 6h2v4h-2V6zm11 0h2v4h-2V6zM4.5 4.5h7v7h-7v-7z"/></svg>',
+    sets: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M2 3h12v2H2V3zm0 4h12v2H2V7zm0 4h12v2H2v-2z"/></svg>',
+    duration: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M8 1.5A6.5 6.5 0 1 0 14.5 8 6.51 6.51 0 0 0 8 1.5zm0 11A4.5 4.5 0 1 1 12.5 8 4.5 4.5 0 0 1 8 12.5zM8.75 4h-1.5v4.2l2.8 1.7.8-1.3-2.1-1.25z"/></svg>',
+    cardio: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M11.5 2.4c-1.2 0-2.2.7-2.7 1.7h-.6C7.7 3.1 6.7 2.4 5.5 2.4 3.6 2.4 2 3.9 2 5.9c0 3.6 5.1 6.9 6 7.4.9-.5 6-3.8 6-7.4 0-2-1.6-3.5-3.5-3.5z"/></svg>',
+    calories: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M8.2 1.4s3.6 3.2 3.6 6.6A3.8 3.8 0 0 1 8 11.8 3.8 3.8 0 0 1 4.2 8c0-1.4.8-2.9 1.6-4.1C6.5 5.7 7 7 8 7c0-2 0-4.4.2-5.6z"/></svg>',
+  };
+
   let initialized = false;
   let lastShownAt = 0;
   let active = null; // { overlay, video, timers, onKey }
@@ -86,18 +97,170 @@ const WorkoutCelebrateVideo = (() => {
     return `${n}분`;
   }
 
+  function formatVolume(n) {
+    return Math.round(Number(n) || 0).toLocaleString('ko-KR');
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function itemText(item) {
+    if (!item) return '';
+    if (item.kind === 'cardio' || item.scene === 'cardio') {
+      return `${item.label || '유산소'} ${formatMinutes(item.minutes)}`;
+    }
+    if (item.pct != null && Number.isFinite(Number(item.pct))) {
+      return `${item.label} ${formatPct(item.pct)}`;
+    }
+    return `${item.label} 자극`;
+  }
+
+  function itemColor(item) {
+    if (!item) return TEAL;
+    if (item.pct != null && Number.isFinite(Number(item.pct))) return colorForPct(item.pct);
+    return TEAL;
+  }
+
+  function countCompletedWorkouts(workouts, opts) {
+    const o = opts || {};
+    if (o.workoutCount != null) return Math.max(0, Math.round(Number(o.workoutCount) || 0));
+    try {
+      if (typeof getCompletedWorkouts === 'function') return getCompletedWorkouts().length;
+    } catch (e) { /* ignore */ }
+    return (workouts || []).filter((w) => w && !w.inProgress).length;
+  }
+
+  function recordedCalories(workout) {
+    return ((workout && workout.exercises) || []).reduce((sum, ex) => {
+      const c = ex && ex.cardioMetrics ? Number(ex.cardioMetrics.calories) : 0;
+      return sum + (Number.isFinite(c) && c > 0 ? c : 0);
+    }, 0);
+  }
+
+  function exerciseKgVolume(ex) {
+    if (!ex || ex.mode === 'duration') return 0;
+    try {
+      if (typeof getExerciseVolume === 'function') return getExerciseVolume(ex) || 0;
+    } catch (e) { /* ignore */ }
+    if (ex.setDetails && ex.setDetails.length) {
+      return ex.setDetails.reduce((sum, s) => (
+        s && s.completed ? sum + (s.weight || 0) * (s.reps || 0) : sum
+      ), 0);
+    }
+    return (ex.weight || 0) * (ex.reps || 0) * (ex.sets || 0);
+  }
+
+  function exerciseSetCount(ex) {
+    if (!ex) return 0;
+    if (ex.mode === 'duration') {
+      if (ex.durationSets && ex.durationSets.length) {
+        return ex.durationSets.filter((s) => s && s.completed).length;
+      }
+      return 0;
+    }
+    if (ex.setDetails && ex.setDetails.length) {
+      const n = ex.setDetails.filter((s) => s && s.completed).length;
+      return n;
+    }
+    return Math.max(0, parseInt(ex.sets, 10) || 0);
+  }
+
+  function sessionStats(workout, workouts, opts) {
+    const o = opts || {};
+    if (o.stats) return o.stats;
+    const exercises = (workout && workout.exercises) || [];
+    let volume = 0;
+    let sets = 0;
+    exercises.forEach((ex) => {
+      volume += exerciseKgVolume(ex);
+      sets += exerciseSetCount(ex);
+    });
+    return {
+      volume,
+      sets,
+      durationMin: Math.max(0, parseInt(workout && workout.duration, 10) || 0),
+      cardioMinutes: getCardioMinutes(workout, o),
+      calories: recordedCalories(workout),
+      workoutCount: countCompletedWorkouts(workouts, o),
+    };
+  }
+
   // 오버레이 문구 (순수 함수 — 테스트 대상)
   function overlayCopy(pick) {
     if (!pick || !SCENES[pick.scene]) return null;
     const label = pick.label || SCENES[pick.scene].label;
+    let kicker;
+    let bigText;
+    let color;
     if (pick.scene === 'cardio') {
-      return { kicker: '오늘의 운동', bigText: `${label} ${formatMinutes(pick.minutes)}`, color: TEAL };
+      kicker = '오늘의 운동';
+      bigText = `${label} ${formatMinutes(pick.minutes)}`;
+      color = TEAL;
+    } else {
+      const hasPct = pick.pct != null && Number.isFinite(Number(pick.pct));
+      if (hasPct) {
+        kicker = '오늘의 성장';
+        bigText = `${label} ${formatPct(pick.pct)}`;
+        color = colorForPct(pick.pct);
+      } else {
+        kicker = '오늘의 운동';
+        bigText = `${label} 완료!`;
+        color = TEAL;
+      }
     }
-    const hasPct = pick.pct != null && Number.isFinite(Number(pick.pct));
-    if (hasPct) {
-      return { kicker: '오늘의 성장', bigText: `${label} ${formatPct(pick.pct)}`, color: colorForPct(pick.pct) };
+
+    const statsIn = pick.stats || {};
+    const count = pick.workoutCount != null ? pick.workoutCount : statsIn.workoutCount;
+    const n = Math.max(0, Math.round(Number(count) || 0));
+    const headline = n > 0 ? `${n}번째 운동을 완료했어요` : '오늘 운동 완료!';
+    const headlineLines = n > 0 ? [`${n}번째 운동을`, '완료했어요'] : ['오늘 운동 완료!'];
+
+    const stats = [];
+    if ((statsIn.volume || 0) > 0) {
+      stats.push({ key: 'volume', label: '볼륨', value: formatVolume(statsIn.volume), unit: 'kg' });
     }
-    return { kicker: '오늘의 운동', bigText: `${label} 완료!`, color: TEAL };
+    if ((statsIn.sets || 0) > 0) {
+      stats.push({ key: 'sets', label: '세트', value: String(Math.round(statsIn.sets)), unit: '' });
+    }
+    if ((statsIn.durationMin || 0) > 0) {
+      stats.push({ key: 'duration', label: '운동 시간', value: String(Math.round(statsIn.durationMin)), unit: '분' });
+    }
+    if ((statsIn.cardioMinutes || 0) > 0) {
+      stats.push({ key: 'cardio', label: '유산소', value: String(Math.round(statsIn.cardioMinutes)), unit: '분' });
+    }
+    if ((statsIn.calories || 0) > 0) {
+      stats.push({ key: 'calories', label: '칼로리', value: formatVolume(statsIn.calories), unit: 'kcal' });
+    }
+
+    const others = ((pick.items) || []).filter((it) => it && it.scene && it.scene !== pick.scene);
+    let chips = others.map((it) => ({
+      scene: it.scene,
+      text: it.text || itemText(it),
+      color: it.color || itemColor(it),
+      kind: it.kind,
+    }));
+    let moreCount = 0;
+    if (chips.length > CHIP_CAP) {
+      moreCount = chips.length - (CHIP_CAP - 1);
+      chips = chips.slice(0, CHIP_CAP - 1);
+    }
+
+    return {
+      kicker,
+      bigText,
+      color,
+      headline,
+      headlineLines,
+      highlight: { text: bigText, color },
+      stats,
+      chips,
+      moreCount,
+    };
   }
 
   function getCardioMinutes(workout, opts) {
@@ -169,10 +332,68 @@ const WorkoutCelebrateVideo = (() => {
     return new Date(`${dateStr}T12:00:00`);
   }
 
+  function collectGrowth(trained, workouts, growthFn, now) {
+    const growthByMuscle = {};
+    if (!growthFn) return growthByMuscle;
+    trained.forEach((m) => {
+      let g = null;
+      try { g = growthFn(workouts || [], m, now); } catch (e) { g = null; }
+      const pct = g && Number.isFinite(g.growthPct) ? g.growthPct : null;
+      if (pct != null && pct > 0) growthByMuscle[m] = pct;
+    });
+    return growthByMuscle;
+  }
+
+  function itemsFromLoads(loads, growthByMuscle, minutes) {
+    const byScene = {};
+    Object.keys(loads).forEach((m) => {
+      if (!(loads[m] > 0)) return;
+      const scene = sceneForMuscle(m, loads);
+      if (!scene || scene === 'cardio') return;
+      if (!byScene[scene]) {
+        byScene[scene] = { scene, label: SCENES[scene].label, pct: null, load: 0 };
+      }
+      byScene[scene].load += loads[m] || 0;
+      const pct = growthByMuscle[m];
+      if (pct != null && (byScene[scene].pct == null || pct > byScene[scene].pct)) {
+        byScene[scene].pct = pct;
+      }
+    });
+    const items = Object.keys(byScene).map((scene) => {
+      const it = byScene[scene];
+      it.kind = it.pct != null ? 'growth' : 'stimulus';
+      it.color = itemColor(it);
+      it.text = itemText(it);
+      return it;
+    });
+    items.sort((a, b) => {
+      const ag = a.pct != null ? 1 : 0;
+      const bg = b.pct != null ? 1 : 0;
+      if (ag !== bg) return bg - ag;
+      if (a.pct != null && b.pct != null && a.pct !== b.pct) return b.pct - a.pct;
+      if (a.load !== b.load) return b.load - a.load;
+      return SCENE_ORDER.indexOf(a.scene) - SCENE_ORDER.indexOf(b.scene);
+    });
+    if (minutes > 0) {
+      const cardio = {
+        scene: 'cardio',
+        label: SCENES.cardio.label,
+        pct: null,
+        minutes,
+        load: 0,
+        kind: 'cardio',
+      };
+      cardio.color = TEAL;
+      cardio.text = itemText(cardio);
+      items.push(cardio);
+    }
+    return items;
+  }
+
   // ------------------------------------------------------------
   // 장면 고르기 (순수 함수 — 테스트 대상)
   // opts.growthFn(workouts, muscleKey, now) → { growthPct } | null
-  // 반환: { scene, label, pct|null, minutes?, source: 'growth'|'trained'|'cardio' } | null
+  // 반환: { scene, label, pct|null, minutes?, source, items, stats } | null
   // ------------------------------------------------------------
   function pickScene(workout, workouts, opts) {
     if (!workout) return null;
@@ -184,19 +405,15 @@ const WorkoutCelebrateVideo = (() => {
       : ((typeof MuscleGrowthTracker !== 'undefined' && MuscleGrowthTracker.computeMuscleGrowth)
         ? MuscleGrowthTracker.computeMuscleGrowth : null);
     const now = o.now || (workout.date ? toMidday(workout.date) : new Date());
-
+    const minutes = getCardioMinutes(workout, o);
+    const stats = sessionStats(workout, workouts, o);
     const byOrder = (a, b) => SCENE_ORDER.indexOf(a) - SCENE_ORDER.indexOf(b);
+
+    const growthByMuscle = collectGrowth(trained, workouts, growthFn, now);
+    const items = itemsFromLoads(loads, growthByMuscle, minutes);
 
     if (trained.length) {
       // 1) 개별 근육 성장률 최대, 동점이면 자극량
-      const growthByMuscle = {};
-      trained.forEach((m) => {
-        if (!growthFn) return;
-        let g = null;
-        try { g = growthFn(workouts || [], m, now); } catch (e) { g = null; }
-        const pct = g && Number.isFinite(g.growthPct) ? g.growthPct : null;
-        if (pct != null && pct > 0) growthByMuscle[m] = pct;
-      });
       const growthMuscles = Object.keys(growthByMuscle).sort(byOrder);
       if (growthMuscles.length) {
         const best = growthMuscles.reduce((acc, m) => (
@@ -204,20 +421,34 @@ const WorkoutCelebrateVideo = (() => {
           || (growthByMuscle[m] === growthByMuscle[acc] && (loads[m] || 0) > (loads[acc] || 0)) ? m : acc
         ));
         const scene = sceneForMuscle(best, loads);
-        return { scene, label: SCENES[scene].label, pct: growthByMuscle[best], source: 'growth' };
+        return {
+          scene,
+          label: SCENES[scene].label,
+          pct: growthByMuscle[best],
+          source: 'growth',
+          items,
+          stats,
+        };
       }
 
       // 2) 성장 데이터 없음 → 가장 많이 자극한 개별 부위
       const loadMuscles = trained.slice().sort(byOrder);
       const top = loadMuscles.reduce((acc, m) => (loads[m] > loads[acc] ? m : acc));
       const scene = sceneForMuscle(top, loads);
-      return { scene, label: SCENES[scene].label, pct: null, source: 'trained' };
+      return { scene, label: SCENES[scene].label, pct: null, source: 'trained', items, stats };
     }
 
     // 3) 근력 장면 없음 → 유산소 분이 있으면 유산소 장면
-    const minutes = getCardioMinutes(workout, o);
     if (minutes > 0) {
-      return { scene: 'cardio', label: SCENES.cardio.label, pct: null, minutes, source: 'cardio' };
+      return {
+        scene: 'cardio',
+        label: SCENES.cardio.label,
+        pct: null,
+        minutes,
+        source: 'cardio',
+        items,
+        stats,
+      };
     }
     return null;
   }
@@ -253,28 +484,100 @@ const WorkoutCelebrateVideo = (() => {
         object-fit: cover; background: #000;
       }
       #${OVERLAY_ID} .wcv-shade {
-        position: absolute; left: 0; right: 0; top: 0; height: 38%;
-        background: linear-gradient(180deg, rgba(0,0,0,.55), rgba(0,0,0,0));
-        pointer-events: none;
+        position: absolute; inset: 0; pointer-events: none;
+        background:
+          linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.55) 34%, rgba(0,0,0,.18) 54%, rgba(0,0,0,0) 70%),
+          linear-gradient(180deg, rgba(0,0,0,.4) 0%, rgba(0,0,0,0) 22%),
+          linear-gradient(0deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 32%);
       }
       #${OVERLAY_ID} .wcv-text {
-        position: absolute; left: 0; right: 0;
-        top: calc(env(safe-area-inset-top, 0px) + 60px);
-        text-align: center; pointer-events: none;
-        opacity: 0; transform: translateY(10px);
-        transition: opacity .45s ease, transform .45s ease;
+        position: absolute; inset: 0; pointer-events: none;
       }
-      #${OVERLAY_ID} .wcv-text.show { opacity: 1; transform: none; }
-      #${OVERLAY_ID} .wcv-kicker {
-        font-size: 14px; font-weight: 700; letter-spacing: .08em;
-        color: rgba(255,255,255,.82); margin-bottom: 6px;
-        text-shadow: 0 1px 6px rgba(0,0,0,.6);
+      #${OVERLAY_ID} .wcv-panel {
+        position: absolute;
+        left: calc(env(safe-area-inset-left, 0px) + 16px);
+        top: calc(env(safe-area-inset-top, 0px) + 52px);
+        width: min(220px, 56vw);
+        text-align: left;
       }
-      #${OVERLAY_ID} .wcv-big {
-        font-size: 38px; font-weight: 900; line-height: 1.1;
-        color: var(--wcv-color, ${TEAL});
-        text-shadow: 0 0 18px var(--wcv-color, ${TEAL}), 0 2px 10px rgba(0,0,0,.7);
+      #${OVERLAY_ID} .wcv-headline-row {
+        display: flex; align-items: stretch; gap: 8px;
+      }
+      #${OVERLAY_ID} .wcv-accent {
+        width: 3px; border-radius: 2px; flex-shrink: 0;
+        background: var(--wcv-color, ${TEAL});
+        box-shadow: 0 0 10px var(--wcv-color, ${TEAL});
+      }
+      #${OVERLAY_ID} .wcv-headline {
+        font-size: clamp(18px, 5.5vw, 24px); font-weight: 900;
+        color: #fff; line-height: 1.25; letter-spacing: -.02em;
+        text-shadow: 0 2px 12px rgba(0,0,0,.75);
         word-break: keep-all;
+      }
+      #${OVERLAY_ID} .wcv-highlight {
+        margin-top: 10px;
+        font-size: clamp(16px, 5vw, 22px); font-weight: 900; line-height: 1.15;
+        color: var(--wcv-color, ${TEAL});
+        text-shadow: 0 0 14px var(--wcv-color, ${TEAL}), 0 2px 8px rgba(0,0,0,.7);
+        word-break: keep-all;
+      }
+      #${OVERLAY_ID} .wcv-stats { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+      #${OVERLAY_ID} .wcv-stat-label {
+        display: flex; align-items: center; gap: 5px;
+        font-size: 11px; font-weight: 700; letter-spacing: .02em;
+        color: rgba(255,255,255,.55);
+      }
+      #${OVERLAY_ID} .wcv-stat-label svg { flex-shrink: 0; opacity: .85; }
+      #${OVERLAY_ID} .wcv-stat-row { display: flex; align-items: baseline; gap: 4px; margin-top: 1px; }
+      #${OVERLAY_ID} .wcv-stat-val {
+        font-size: clamp(18px, 5.2vw, 24px); font-weight: 800; color: #fff; line-height: 1.1;
+        text-shadow: 0 2px 8px rgba(0,0,0,.65);
+      }
+      #${OVERLAY_ID} .wcv-stat-unit {
+        font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7);
+      }
+      #${OVERLAY_ID} .wcv-chips {
+        position: absolute;
+        left: calc(env(safe-area-inset-left, 0px) + 16px);
+        right: calc(env(safe-area-inset-right, 0px) + 16px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+        display: flex; flex-wrap: wrap; gap: 6px;
+        max-width: calc(100% - 32px);
+        align-content: flex-end;
+      }
+      #${OVERLAY_ID}.wcv-poster-mode .wcv-chips {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+      }
+      #${OVERLAY_ID} .wcv-chip {
+        display: inline-flex; align-items: center;
+        padding: 4px 9px; border-radius: 999px;
+        font-size: 11px; font-weight: 700; line-height: 1.2;
+        color: var(--wcv-chip, ${TEAL});
+        background: rgba(0,0,0,.78);
+        border: 1px solid color-mix(in srgb, var(--wcv-chip, ${TEAL}) 80%, #fff 10%);
+        text-shadow: 0 1px 4px rgba(0,0,0,.7);
+        word-break: keep-all;
+      }
+      #${OVERLAY_ID} .wcv-chips--dense .wcv-chip { font-size: 10px; padding: 3px 7px; }
+      #${OVERLAY_ID} .wcv-chip-more {
+        color: rgba(255,255,255,.85);
+        border-color: rgba(255,255,255,.35);
+      }
+      #${OVERLAY_ID} .wcv-fade {
+        opacity: 0; transform: translateY(8px);
+        transition: opacity .4s ease, transform .4s ease;
+        transition-delay: var(--wcv-delay, 0ms);
+      }
+      #${OVERLAY_ID} .wcv-text.show .wcv-fade { opacity: 1; transform: none; }
+      #${OVERLAY_ID} .wcv-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+      #${OVERLAY_ID} .wcv-confetti-piece {
+        position: absolute; top: 18%; left: 22%;
+        width: 6px; height: 10px; border-radius: 1px;
+        opacity: .95;
+        animation: wcv-confetti 1.15s ease-out forwards;
+      }
+      @keyframes wcv-confetti {
+        to { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
       }
       #${OVERLAY_ID} .wcv-skip {
         position: absolute; right: 14px;
@@ -283,6 +586,7 @@ const WorkoutCelebrateVideo = (() => {
         border: 1px solid rgba(255,255,255,.35);
         background: rgba(0,0,0,.45); color: #fff;
         font-size: 14px; font-weight: 700;
+        pointer-events: auto;
       }
       #${OVERLAY_ID} .wcv-ok {
         position: absolute; left: 50%; transform: translateX(-50%);
@@ -290,10 +594,16 @@ const WorkoutCelebrateVideo = (() => {
         min-width: 160px; min-height: 48px; padding: 12px 28px; border-radius: 999px;
         border: 0; background: var(--wcv-color, ${TEAL}); color: #0b0b10;
         font-size: 16px; font-weight: 800;
+        pointer-events: auto;
       }
       #${OVERLAY_ID} .wcv-ok[hidden], #${OVERLAY_ID} .wcv-media[hidden] { display: none; }
+      #${OVERLAY_ID}.wcv-reduced .wcv-fade,
+      #${OVERLAY_ID}.wcv-reduced .wcv-text {
+        transition: none; opacity: 1; transform: none;
+      }
       @media (prefers-reduced-motion: reduce) {
-        #${OVERLAY_ID}, #${OVERLAY_ID} .wcv-text { transition: none; }
+        #${OVERLAY_ID}, #${OVERLAY_ID} .wcv-text, #${OVERLAY_ID} .wcv-fade { transition: none; }
+        #${OVERLAY_ID} .wcv-confetti-piece { animation: none; display: none; }
       }
     `;
     document.head.appendChild(style);
@@ -320,17 +630,36 @@ const WorkoutCelebrateVideo = (() => {
     return true;
   }
 
+  function burstConfetti(overlay) {
+    const layer = overlay && overlay.querySelector('.wcv-confetti');
+    if (!layer || overlay.classList.contains('wcv-reduced')) return;
+    const colors = [LIME, TEAL, '#fff', '#ffd56a', '#ff6b6b'];
+    let html = '';
+    for (let i = 0; i < 16; i++) {
+      const dx = Math.round((Math.random() - 0.15) * 220);
+      const dy = Math.round(60 + Math.random() * 220);
+      const rot = Math.round((Math.random() * 280) - 80);
+      const x = Math.round(8 + Math.random() * 40);
+      const y = Math.round(8 + Math.random() * 28);
+      const c = colors[i % colors.length];
+      html += `<span class="wcv-confetti-piece" style="left:${x}%;top:${y}%;background:${c};--dx:${dx}px;--dy:${dy}px;--rot:${rot}deg;animation-delay:${(i * 18)}ms"></span>`;
+    }
+    layer.innerHTML = html;
+  }
+
   function showText() {
     if (!active || active.textShown) return;
     active.textShown = true;
     const t = active.overlay.querySelector('.wcv-text');
     if (t) t.classList.add('show');
+    if (!active.posterMode) burstConfetti(active.overlay);
   }
 
   function showPosterMode() {
     if (!active) return;
     const { overlay, video } = active;
     active.posterMode = true;
+    overlay.classList.add('wcv-poster-mode');
     if (video) {
       try { video.pause(); } catch (e) { /* ignore */ }
       video.hidden = true;
@@ -342,7 +671,41 @@ const WorkoutCelebrateVideo = (() => {
     showText();
   }
 
-  // pick: { scene, label, pct } — 디버그/수동 호출도 가능
+  function renderPanel(copy) {
+    const delayStat = 120;
+    const headline = (copy.headlineLines || [copy.headline]).map((line) => escapeHtml(line)).join('<br>');
+    const statsHtml = (copy.stats || []).map((st, i) => `
+        <div class="wcv-stat wcv-fade" style="--wcv-delay:${delayStat + i * 50}ms">
+          <div class="wcv-stat-label">${STAT_ICONS[st.key] || ''}<span>${escapeHtml(st.label)}</span></div>
+          <div class="wcv-stat-row">
+            <span class="wcv-stat-val">${escapeHtml(st.value)}</span>${st.unit ? `<span class="wcv-stat-unit">${escapeHtml(st.unit)}</span>` : ''}
+          </div>
+        </div>`).join('');
+    const chipStart = delayStat + ((copy.stats || []).length * 50) + 40;
+    const chips = copy.chips || [];
+    const chipsHtml = chips.map((ch, i) => (
+      `<span class="wcv-chip wcv-fade" style="--wcv-chip:${escapeHtml(ch.color)};--wcv-delay:${chipStart + i * 35}ms">${escapeHtml(ch.text)}</span>`
+    )).join('') + (copy.moreCount > 0
+      ? `<span class="wcv-chip wcv-chip-more wcv-fade" style="--wcv-delay:${chipStart + chips.length * 35}ms">+${copy.moreCount}</span>`
+      : '');
+    const dense = (chips.length + (copy.moreCount > 0 ? 1 : 0)) >= 7 ? ' wcv-chips--dense' : '';
+    return `
+      <div class="wcv-shade"></div>
+      <div class="wcv-confetti" aria-hidden="true"></div>
+      <div class="wcv-text">
+        <div class="wcv-panel">
+          <div class="wcv-headline-row wcv-fade" style="--wcv-delay:0ms">
+            <div class="wcv-accent"></div>
+            <div class="wcv-headline">${headline}</div>
+          </div>
+          <div class="wcv-highlight wcv-fade" style="--wcv-delay:80ms">${escapeHtml(copy.highlight.text)}</div>
+          ${statsHtml ? `<div class="wcv-stats">${statsHtml}</div>` : ''}
+        </div>
+        ${chipsHtml ? `<div class="wcv-chips${dense}">${chipsHtml}</div>` : ''}
+      </div>`;
+  }
+
+  // pick: { scene, label, pct, items?, stats? } — 디버그/수동 호출도 가능
   function show(pick, options) {
     if (typeof document === 'undefined' || !pick || !SCENES[pick.scene]) return false;
     const o = options || {};
@@ -363,18 +726,15 @@ const WorkoutCelebrateVideo = (() => {
     overlay.id = OVERLAY_ID;
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', `${kicker} ${bigText}`);
+    overlay.setAttribute('aria-label', `${copy.headline} ${copy.highlight.text}`);
     overlay.dataset.scene = scene;
     overlay.style.setProperty('--wcv-color', color);
+    if (reduced) overlay.classList.add('wcv-reduced');
     overlay.innerHTML = `
       <img class="wcv-media wcv-poster" src="${posterUrl(scene)}" alt="" hidden>
       <video class="wcv-media wcv-video" muted playsinline webkit-playsinline preload="auto"
         poster="${posterUrl(scene)}" disablepictureinpicture></video>
-      <div class="wcv-shade"></div>
-      <div class="wcv-text">
-        <div class="wcv-kicker">${kicker}</div>
-        <div class="wcv-big">${bigText}</div>
-      </div>
+      ${renderPanel(copy)}
       <button type="button" class="wcv-skip" data-wcv-close>건너뛰기</button>
       <button type="button" class="wcv-ok" data-wcv-close hidden>확인</button>`;
 
@@ -416,7 +776,8 @@ const WorkoutCelebrateVideo = (() => {
       if (started || !active || active.video !== video) return;
       started = true;
       // timeupdate가 드문 환경 대비 보조 타이머
-      active.timers.push(window.setTimeout(showText, TEXT_AT_SEC * 1000 + 150));
+      if (o.reveal) showText();
+      else active.timers.push(window.setTimeout(showText, TEXT_AT_SEC * 1000 + 150));
     });
 
     try {
@@ -426,6 +787,9 @@ const WorkoutCelebrateVideo = (() => {
       }
     } catch (e) {
       showPosterMode();
+    }
+    if (o.reveal) {
+      showText();
     }
     // 4초 안에 재생 시작 못 하면 포스터+텍스트로
     active.timers.push(window.setTimeout(() => {
@@ -499,12 +863,17 @@ const WorkoutCelebrateVideo = (() => {
     colorForPct,
     formatPct,
     formatMinutes,
+    formatVolume,
     overlayCopy,
+    sessionStats,
     getCardioMinutes,
     handleSaved,
     SCENES,
     SCENE_ORDER,
     MUSCLE_TO_SCENE,
+    CHIP_CAP,
+    LIME,
+    TEAL,
     videoUrl,
     posterUrl,
   };

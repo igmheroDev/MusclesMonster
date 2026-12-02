@@ -54,7 +54,7 @@ assert(swJs.includes('appBackStack.js'), 'SW caches AppBackStack');
 assert(indexHtml.includes('id="hbmdOverlay"'), 'overlay container in DOM');
 assert(appJs.includes('HomeBodyMapDetail.afterHomeRender'), 'app hooks afterHomeRender');
 assert(swJs.includes('homeBodyMapDetail.js'), 'SW caches module');
-assert(swJs.includes('recovr-cache-v99'), 'SW cache bump v97');
+assert(swJs.includes('recovr-cache-v100'), 'SW cache bump v97');
 assert(src.includes('hbmdMask-'), 'uses SVG mask ids');
 assert(!/mask-image\s*:/.test(src), 'no CSS mask-image on fill layer');
 assert(src.includes('preserveAspectRatio="xMidYMid meet"'), 'image+mask preserveAspectRatio meet');
