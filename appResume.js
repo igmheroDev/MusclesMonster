@@ -86,6 +86,12 @@ const AppResume = (() => {
       snapshot.rest = null;
     }
 
+    if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.flush === 'function') {
+      try { WorkoutDraft.flush(); } catch (_) { /* ignore */ }
+    } else if (typeof flushWorkoutProgress === 'function' && isModalOpen()) {
+      try { flushWorkoutProgress(); } catch (_) { /* ignore */ }
+    }
+
     return writeSession(snapshot);
   }
 
@@ -204,6 +210,15 @@ const AppResume = (() => {
     if (typeof document === 'undefined') return false;
     if (isModalOpen()) return false;
 
+    // 초안 모듈이 있으면 전용 localStorage 초안을 우선 복원 (sessionStorage가 비어도 동작)
+    if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.restoreOnLaunch === 'function') {
+      const ok = WorkoutDraft.restoreOnLaunch();
+      if (ok) {
+        console.info('[AppResume] cold restore via WorkoutDraft');
+        return true;
+      }
+    }
+
     const session = readSession();
     const inProgress = findRecentInProgress();
     if (!inProgress) {
@@ -219,8 +234,9 @@ const AppResume = (() => {
       try { switchView(session.view); } catch (_) { /* ignore */ }
     }
 
-    const shouldOpenModal = !session || session.modalOpen === true;
-    if (!shouldOpenModal) return false;
+    // 초안이 남아 있으면 모달을 닫고 나간 경우에도 복원. 세션이 없으면(앱 강제 종료) 무조건 복원.
+    const shouldOpenModal = !session || session.modalOpen !== false;
+    if (!shouldOpenModal && typeof WorkoutDraft === 'undefined') return false;
 
     if (typeof resumeInProgressModal !== 'function') return false;
 
@@ -232,7 +248,7 @@ const AppResume = (() => {
           try { window.scrollTo(0, session.scrollY); } catch (_) { /* ignore */ }
         }, 0);
       }
-      showResumeToast('진행 중이던 운동을 이어서 불러왔어요');
+      showResumeToast('작성 중이던 운동을 불러왔어요');
       console.info('[AppResume] cold restore modal');
       return true;
     }

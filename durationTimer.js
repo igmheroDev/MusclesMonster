@@ -332,10 +332,17 @@ const DurationTimer = (() => {
   function readFromWrap(wrap) {
     const sets = [];
     wrap.querySelectorAll('.duration-set-row').forEach((setRow) => {
-      sets.push({
+      const running = !!(active && active.setRowEl === setRow && active.startedAt);
+      const item = {
         seconds: getLiveSeconds(setRow),
         completed: setRow.querySelector('.duration-check')?.classList.contains('checked') || false,
-      });
+      };
+      if (running) {
+        item.running = true;
+        item.startedAt = active.startedAt;
+        item.baseSeconds = active.baseSeconds;
+      }
+      sets.push(item);
     });
 
     return {
@@ -357,6 +364,71 @@ const DurationTimer = (() => {
     const sec = active.baseSeconds + (Date.now() - active.startedAt) / 1000;
     updateSetDisplay(active.setRowEl, sec, true);
     if (active.wrapEl) updateWrapTotal(active.wrapEl);
+  }
+
+  function getResumeState() {
+    if (!active || !active.setRowEl || !active.startedAt) return null;
+    if (typeof document === 'undefined') {
+      return { startedAt: active.startedAt, baseSeconds: active.baseSeconds };
+    }
+    const wraps = document.querySelectorAll('#exerciseRows .exercise-row-wrap');
+    let wrapIndex = -1;
+    let setIndex = -1;
+    wraps.forEach((wrap, wi) => {
+      wrap.querySelectorAll('.duration-set-row').forEach((row, si) => {
+        if (row === active.setRowEl) {
+          wrapIndex = wi;
+          setIndex = si;
+        }
+      });
+    });
+    if (wrapIndex < 0) {
+      return { startedAt: active.startedAt, baseSeconds: active.baseSeconds };
+    }
+    return {
+      wrapIndex,
+      setIndex,
+      startedAt: active.startedAt,
+      baseSeconds: active.baseSeconds,
+    };
+  }
+
+  // 저장된 startedAt 기준으로 스톱워치를 이어서 실행 (프로세스 종료 후에도 경과 시간 유지)
+  function resumeFromState(state) {
+    if (!state || !state.startedAt) return false;
+    if (typeof document === 'undefined') return false;
+    const MAX_MS = 6 * 60 * 60 * 1000;
+    const elapsedMs = Date.now() - state.startedAt;
+    const wraps = document.querySelectorAll('#exerciseRows .exercise-row-wrap');
+    const wrap = (state.wrapIndex >= 0) ? wraps[state.wrapIndex] : wraps[0];
+    if (!wrap) return false;
+    const rows = wrap.querySelectorAll('.duration-set-row');
+    const setRow = (state.setIndex >= 0) ? rows[state.setIndex] : rows[0];
+    if (!setRow) return false;
+
+    const base = Number(state.baseSeconds) || 0;
+    if (!Number.isFinite(elapsedMs) || elapsedMs > MAX_MS) {
+      const frozen = Math.max(0, Math.floor(base + Math.max(0, elapsedMs) / 1000));
+      writeSecondsToRow(setRow, frozen, wrap);
+      return false;
+    }
+
+    stopActive(false);
+    active = {
+      setRowEl: setRow,
+      wrapEl: wrap,
+      baseSeconds: base,
+      startedAt: state.startedAt,
+      intervalId: setInterval(() => {
+        if (!active || active.setRowEl !== setRow) return;
+        const sec = active.baseSeconds + (Date.now() - active.startedAt) / 1000;
+        updateSetDisplay(setRow, sec, true);
+        if (active.wrapEl) updateWrapTotal(active.wrapEl);
+      }, TICK_MS),
+    };
+    updateToggleBtn(setRow, true);
+    onAppResume();
+    return true;
   }
 
   function extractFromWrap(wrap) {
@@ -389,6 +461,8 @@ const DurationTimer = (() => {
     extractFromWrap,
     freezeActiveTimer,
     onAppResume,
+    getResumeState,
+    resumeFromState,
     toggleCheck,
     onModalClose,
     applyManualSeconds,

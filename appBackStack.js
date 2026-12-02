@@ -20,6 +20,7 @@ const AppBackStack = (() => {
 
   const OVERLAY_DEFS = [
     { id: EXIT_ID, z: 10050, close: () => hideExitConfirm({ fromPopstate: true }) },
+    { id: 'workoutDraftConfirm', z: 10100, close: () => call('WorkoutDraft', 'hideConfirm') },
     { id: 'wcvOverlay', z: 1400, close: () => call('WorkoutCelebrateVideo', 'hide') },
     { id: 'celebrateFxOverlay', z: 1350, close: () => call('CelebrateFx', 'hideMissionClear') },
     { selector: '.rest-timer-overlay', z: 9999, close: () => call('RestTimer', 'skip') },
@@ -316,10 +317,13 @@ const AppBackStack = (() => {
     wrapMethod(resolveMod('RestTimer'), 'start');
     wrapMethod(resolveMod('RestTimer'), 'skip');
     wrapMethod(resolveMod('RestTimer'), 'stop');
+    wrapMethod(resolveMod('WorkoutDraft'), 'showDiscardConfirm');
+    wrapMethod(resolveMod('WorkoutDraft'), 'hideConfirm');
     if (root) {
       if (typeof root.openModal === 'function') wrapMethod(root, 'openModal');
       if (typeof root.openModalWithPrefill === 'function') wrapMethod(root, 'openModalWithPrefill');
       if (typeof root.closeModal === 'function') wrapMethod(root, 'closeModal');
+      if (typeof root.cancelWorkoutDraft === 'function') wrapMethod(root, 'cancelWorkoutDraft');
     }
   }
 

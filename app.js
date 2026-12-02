@@ -2178,23 +2178,23 @@ function saveWorkoutProgress(immediate) {
       const date = document.getElementById('workoutDate').value;
       const startTime = document.getElementById('workoutTime').value;
       const duration = parseInt(document.getElementById('workoutDuration').value) || 0;
-      const workouts = loadWorkouts();
 
-      if (editingIndex !== null) {
-        const existing = workouts[editingIndex];
-        if (!existing) return;
-        workouts[editingIndex] = {
-          ...existing,
-          date,
-          startTime,
-          duration,
-          type: selectedType,
-          fatigue: selectedFatigue,
-          exercises,
-          updatedAt: new Date().toISOString(),
-        };
+      // 초안은 전용 localStorage 키에 항상 저장 (수정 중에도 기존 완료 기록을 덮어쓰지 않음)
+      if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.flush === 'function') {
+        WorkoutDraft.flush();
       } else {
+        try {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({
+            date, startTime, duration, type: selectedType, fatigue: selectedFatigue,
+            exercises, sessionId: activeSessionId, editingIndex, savedAt: new Date().toISOString(),
+          }));
+        } catch (e) { /* ignore */ }
+      }
+
+      // 새 운동만 진행 중 백업 레코드를 남김 (기존 기록 수정은 초안만)
+      if (editingIndex === null) {
         if (!activeSessionId) activeSessionId = generateSessionId();
+        const workouts = loadWorkouts();
         const idx = workouts.findIndex(w => w.inProgress && w.sessionId === activeSessionId);
         const payload = {
           date,
@@ -2212,11 +2212,11 @@ function saveWorkoutProgress(immediate) {
         } else {
           workouts.push({ ...payload, createdAt: new Date().toISOString() });
         }
+        saveWorkouts(workouts);
       }
 
-      saveWorkouts(workouts);
       showDraftIndicator();
-      localStorage.removeItem(DRAFT_KEY);
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
     } catch (e) { /* ignore */ }
   };
 
@@ -2234,7 +2234,10 @@ function flushWorkoutProgress() {
 }
 
 function clearDraft() {
-  localStorage.removeItem(DRAFT_KEY);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.clear === 'function') {
+    WorkoutDraft.clear();
+  }
 }
 
 function loadDraft() {
@@ -2277,10 +2280,17 @@ function attachDraftListeners() {
 }
 
 function setupBackgroundSave() {
+  const onHide = () => {
+    flushWorkoutProgress();
+    if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.flush === 'function') {
+      WorkoutDraft.flush();
+    }
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushWorkoutProgress();
+    if (document.visibilityState === 'hidden') onHide();
   });
-  window.addEventListener('pagehide', flushWorkoutProgress);
+  window.addEventListener('pagehide', onHide);
+  document.addEventListener('freeze', onHide);
 }
 
 
@@ -2291,39 +2301,27 @@ function openModal() {
   document.getElementById('saveBtn').textContent = '저장하기';
   document.getElementById('modalOverlay').classList.add('show');
 
-  // 구버전 드래프트 호환
-  const legacyDraft = loadDraft();
-  if (legacyDraft) {
-    const savedTime = new Date(legacyDraft.savedAt || 0);
-    const minsAgo = Math.round((new Date() - savedTime) / 60000);
-    const timeLabel = minsAgo < 1 ? '방금' : minsAgo < 60 ? `${minsAgo}분 전` : `${Math.round(minsAgo/60)}시간 전`;
-    const restore = confirm(`작성 중이던 기록이 있어요 (${timeLabel} 저장됨).\n이어서 작성하시겠어요?\n\n취소하면 새로 시작해요.`);
-    if (restore) {
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.loadAny === 'function') {
+    const draft = WorkoutDraft.loadAny();
+    if (draft && WorkoutDraft.hasContent(draft)) {
+      WorkoutDraft.openWithDraft(draft, { toast: true });
+      return;
+    }
+  } else {
+    // 구버전 드래프트 호환 (모듈이 없을 때만)
+    const legacyDraft = loadDraft();
+    if (legacyDraft) {
       applyDraftToForm(legacyDraft);
       populateTemplateSelect();
       attachDraftListeners();
       return;
     }
-    clearDraft();
-  }
-
-  const inProgress = findInProgressWorkout();
-  if (inProgress) {
-    const savedTime = new Date(inProgress.updatedAt || inProgress.createdAt || 0);
-    const minsAgo = Math.round((new Date() - savedTime) / 60000);
-    const timeLabel = minsAgo < 1 ? '방금' : minsAgo < 60 ? `${minsAgo}분 전` : `${Math.round(minsAgo/60)}시간 전`;
-    const restore = confirm(`진행 중인 운동 기록이 있어요 (${timeLabel} 저장됨).\n이어서 작성하시겠어요?\n\n취소하면 새로 시작해요.`);
-    if (restore) {
+    const inProgress = findInProgressWorkout();
+    if (inProgress) {
       applyWorkoutToForm(inProgress);
       populateTemplateSelect();
       attachDraftListeners();
       return;
-    }
-    const workouts = loadWorkouts();
-    const idx = workouts.findIndex(w => w.sessionId === inProgress.sessionId);
-    if (idx >= 0) {
-      workouts.splice(idx, 1);
-      saveWorkouts(workouts);
     }
   }
 
@@ -2337,6 +2335,9 @@ function openModal() {
   selectFatigue(3);
   if (typeof CardioTracker !== 'undefined') CardioTracker.togglePresetArea(false);
   activeSessionId = generateSessionId();
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.markSessionStart === 'function') {
+    WorkoutDraft.markSessionStart();
+  }
   populateTemplateSelect();
   attachDraftListeners();
 }
@@ -2355,6 +2356,17 @@ function resumeInProgressModal(w) {
     if (typeof CardioTracker !== 'undefined') {
       CardioTracker.togglePresetArea(selectedType === 'cardio');
     }
+    if (typeof WorkoutDraft !== 'undefined') {
+      if (w.sessionStartedAt && typeof WorkoutDraft.markSessionStart === 'function') {
+        WorkoutDraft.markSessionStart(w.sessionStartedAt);
+      }
+      if (w.durationLive && typeof DurationTimer !== 'undefined' && typeof DurationTimer.resumeFromState === 'function') {
+        try { DurationTimer.resumeFromState(w.durationLive); } catch (e) { /* ignore */ }
+      }
+      if (w.rest && typeof RestTimer !== 'undefined' && typeof RestTimer.resumeFromState === 'function') {
+        try { RestTimer.resumeFromState(w.rest); } catch (e) { /* ignore */ }
+      }
+    }
     return true;
   } catch (e) {
     console.warn('[RECOVR] resumeInProgressModal 실패:', e);
@@ -2363,7 +2375,23 @@ function resumeInProgressModal(w) {
 }
 
 function openModalWithPrefill({ type, exercises, title }) {
+  const go = () => openModalWithPrefillAfterClear({ type, exercises, title });
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.loadAny === 'function') {
+    const draft = WorkoutDraft.loadAny();
+    if (draft && WorkoutDraft.hasContent(draft) && typeof WorkoutDraft.confirmCancel === 'function') {
+      WorkoutDraft.confirmCancel(() => {
+        clearDraft();
+        if (typeof WorkoutDraft.clearInProgressRecord === 'function') WorkoutDraft.clearInProgressRecord();
+        go();
+      });
+      return;
+    }
+  }
   clearDraft();
+  go();
+}
+
+function openModalWithPrefillAfterClear({ type, exercises, title }) {
   editingIndex = null;
   activeSessionId = generateSessionId();
   document.getElementById('modalTitle').textContent = title || '운동 기록 추가';
@@ -2380,6 +2408,9 @@ function openModalWithPrefill({ type, exercises, title }) {
   if (!exercises || exercises.length === 0) addExerciseRowAndPick();
 
   selectType(type || 'upper');
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.markSessionStart === 'function') {
+    WorkoutDraft.markSessionStart();
+  }
   populateTemplateSelect();
   attachDraftListeners();
 }
@@ -2407,7 +2438,16 @@ function openEditModal(idx) {
   attachDraftListeners();
 }
 
-function closeModal() {
+function closeModal(opts) {
+  // 뒤로가기/오버레이로 닫을 때는 초안을 남겨 둔다.
+  // 저장 완료·작성 취소 직후에는 다시 쓰면 안 된다.
+  const skipFlush = opts && (opts.saved || opts.discard || opts.skipFlush);
+  if (!skipFlush) {
+    flushWorkoutProgress();
+    if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.flush === 'function') {
+      WorkoutDraft.flush();
+    }
+  }
   if (typeof DurationTimer !== 'undefined') DurationTimer.onModalClose();
   if (typeof RestTimer !== 'undefined') RestTimer.onModalClose();
   document.getElementById('modalOverlay').classList.remove('show');
@@ -2418,6 +2458,25 @@ function closeModal() {
 
 function closeModalOnOverlay(e) {
   if (e.target.id === 'modalOverlay') closeModal();
+}
+
+function cancelWorkoutDraft() {
+  const discard = () => {
+    const sid = activeSessionId;
+    clearDraft();
+    if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.clearInProgressRecord === 'function') {
+      WorkoutDraft.clearInProgressRecord(sid);
+    }
+    closeModal({ discard: true });
+  };
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.confirmCancel === 'function') {
+    const draft = WorkoutDraft.collect ? WorkoutDraft.collect() : WorkoutDraft.loadAny();
+    if (WorkoutDraft.hasContent(draft)) {
+      WorkoutDraft.confirmCancel(discard);
+      return;
+    }
+  }
+  discard();
 }
 
 function selectType(type) {
@@ -2807,7 +2866,7 @@ function saveWorkout() {
   activeSessionId = null;
   clearDraft();
 
-  closeModal();
+  closeModal({ saved: true });
   renderHome();
   renderLog();
   if (logTabMode !== 'list') renderCalendar();
@@ -2951,6 +3010,10 @@ function init() {
 
   try {
     if (typeof PullRefreshGuard !== 'undefined') PullRefreshGuard.init();
+  } catch (e) { /* ignore */ }
+
+  try {
+    if (typeof WorkoutDraft !== 'undefined') WorkoutDraft.init();
   } catch (e) { /* ignore */ }
 
   try {
