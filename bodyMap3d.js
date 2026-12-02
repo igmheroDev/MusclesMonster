@@ -207,13 +207,13 @@ const BodyMap3D = (() => {
       .bm3-tip.visible { opacity: 1; }
       .bm3-loading {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-        color: var(--muted, #6b6b85); font-size: 12px; font-weight: 600; pointer-events: none;
+        color: var(--muted, #8a8aa4); font-size: 12px; font-weight: 600; pointer-events: none;
       }
       .bm3-fallback {
-        padding: 18px 12px; text-align: center; font-size: 12px; color: var(--muted, #6b6b85);
+        padding: 18px 12px; text-align: center; font-size: 12px; color: var(--muted, #8a8aa4);
       }
       .bm3-credit {
-        margin-top: 6px; font-size: 9px; line-height: 1.35; color: var(--muted, #6b6b85); text-align: center;
+        margin-top: 6px; font-size: 9px; line-height: 1.35; color: var(--muted, #8a8aa4); text-align: center;
       }
       .bm3-credit a {
         color: ${MINT};

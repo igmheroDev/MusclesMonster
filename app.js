@@ -504,7 +504,7 @@ async function linkBackupFile() {
   if (!isFileSystemAccessSupported()) {
     const msg = typeof BackupWriter !== 'undefined'
       ? BackupWriter.getUnsupportedBrowserMessage()
-      : '이 브라우저는 파일 자동 저장을 지원하지 않아요.\n\n대신 "전체 데이터보내기"로 수동 백업해주세요.';
+      : '이 브라우저는 파일 자동 저장을 지원하지 않아요.\n\n대신 "전체 데이터 내보내기"로 수동 백업해주세요.';
     alert(msg);
     return;
   }

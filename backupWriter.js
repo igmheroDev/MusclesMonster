@@ -50,10 +50,10 @@ const BackupWriter = (() => {
       return (
         '삼성 인터넷 브라우저는 폴더/파일 자동 백업을 지원하지 않아요.\n\n' +
         '✅ Chrome으로 이 페이지를 열어주세요\n' +
-        '✅ 또는 아래 "전체 데이터보내기"로 수동 백업하세요'
+        '✅ 또는 아래 "전체 데이터 내보내기"로 수동 백업하세요'
       );
     }
-    return '이 브라우저는 파일 자동 저장을 지원하지 않아요.\n\n대신 "전체 데이터보내기"로 수동 백업해주세요.\n(아이폰 Safari는 미지원, PC/안드로이드 Chrome 권장)';
+    return '이 브라우저는 파일 자동 저장을 지원하지 않아요.\n\n대신 "전체 데이터 내보내기"로 수동 백업해주세요.\n(아이폰 Safari는 미지원, PC/안드로이드 Chrome 권장)';
   }
 
   function getBackupStatusHint() {
@@ -86,7 +86,7 @@ const BackupWriter = (() => {
       return '선택한 위치에 쓰기 권한이 없어요.\n\n"내 파일" 앱에서 RECOVR 폴더를 새로 만든 뒤, 그 폴더를 선택해주세요.';
     }
     if (err.name === 'InvalidStateError') {
-      return '파일 상태가 바뀌었어요.\n\n연결을 다시 시도하거나 "전체 데이터보내기"를 이용해주세요.';
+      return '파일 상태가 바뀌었어요.\n\n연결을 다시 시도하거나 "전체 데이터 내보내기"를 이용해주세요.';
     }
     if (err.name === 'NotAllowedError') {
       if (isSamsungInternet()) {
@@ -98,7 +98,7 @@ const BackupWriter = (() => {
       return '';
     }
 
-    return `백업 저장에 실패했어요. (${err.name || '오류'})\n\n다른 폴더를 선택하거나 "전체 데이터보내기"를 이용해주세요.`;
+    return `백업 저장에 실패했어요. (${err.name || '오류'})\n\n다른 폴더를 선택하거나 "전체 데이터 내보내기"를 이용해주세요.`;
   }
 
   async function writeToFileHandle(fileHandle, json) {
