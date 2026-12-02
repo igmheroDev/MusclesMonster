@@ -739,6 +739,9 @@ const WorkoutCelebrateVideo = (() => {
       <button type="button" class="wcv-ok" data-wcv-close hidden>확인</button>`;
 
     const video = overlay.querySelector('video');
+    // 오프라인 등으로 포스터도 못 받으면 깨진 이미지 아이콘 대신 어두운 배경+문구만 보인다
+    const posterImg = overlay.querySelector('.wcv-poster');
+    if (posterImg) posterImg.addEventListener('error', () => { posterImg.style.display = 'none'; });
     const onKey = (e) => { if (e.key === 'Escape') hide(); };
     active = { overlay, video, timers: [], onKey, textShown: false, posterMode: false, scene };
 
