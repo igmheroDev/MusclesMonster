@@ -67,7 +67,7 @@ EP.getCatalog().forEach((it) => { (byEquip[it.equipment] = byEquip[it.equipment]
 ['벤치 프레스', '인클라인 벤치 프레스', '스쿼트', '바벨 백 스쿼트', '데드리프트', '오버헤드 프레스', '굿모닝', 'RDL'].forEach((n) => {
   ok((byEquip.barbell || []).indexOf(n) !== -1, `바벨 필터에 '${n}' 있음`);
 });
-ok((byEquip.other || []).length <= 12, `'기타'는 진짜 기타만 (${(byEquip.other || []).length}개: ${(byEquip.other || []).join(', ')})`);
+ok((byEquip.other || []).length <= 16, `'기타'는 진짜 기타만 (${(byEquip.other || []).length}개: ${(byEquip.other || []).join(', ')})`);
 ok((byEquip.machine || []).indexOf('랫 풀다운') !== -1 && (byEquip.cable || []).indexOf('스트레이트 암 풀다운') !== -1, '랫 풀다운=머신, 스트레이트 암 풀다운=케이블');
 
 // 5. 오분류 수정
@@ -91,6 +91,35 @@ ok(muscles('인클라인 덤벨 프레스 변형').includes('chest'), '직접 �
 ok(muscles('일립티컬 머신').length === 0 && acts('일립티컬 머신').includes('cardio'), '직접 입력 "일립티컬 머신" → 유산소만');
 ok(muscles('덤벨 워킹 런지').includes('quads') && acts('덤벨 워킹 런지').length === 0, '직접 입력 "덤벨 워킹 런지" → 대퇴사두');
 ok(EP.getEquipmentType('내 맘대로 덤벨 데드리프트') === 'dumbbell', '직접 입력 "덤벨 데드리프트" → 덤벨');
+
+// 6b. item 4: 추가 운동 검사
+const added = COMMON_EXERCISES.filter((n) => legacy.indexOf(n) === -1);
+ok(added.length >= 50 && added.length <= 80, `추가 운동 50~80개 (실제 ${added.length}개)`);
+const normName = (n) => String(n).toLowerCase().replace(/\s+/g, '');
+ok(new Set(COMMON_EXERCISES.map(normName)).size === COMMON_EXERCISES.length, '이름 중복 없음(띄어쓰기·대소문자 무시)');
+const legacySnap = JSON.parse(read('test-data-legacy-catalog.json'));
+ok(Object.keys(legacySnap).every((n) => JSON.stringify(Catalog.get(n)) === JSON.stringify(legacySnap[n])), '기존 164개의 도구·부위 데이터는 하나도 바뀌지 않음');
+const stimLevels = (n) => sb.__EM.getStimulation(n);
+ok(added.every((n) => {
+  const e = Catalog.get(n); if (!e) return false;
+  if (Catalog.ACTIVITY_KEYS.indexOf(e.muscle) !== -1) return Object.keys(stimLevels(n)).length === 0;
+  const st = STIM[n]; return !!st && st[e.muscle] === 3 && Object.keys(st).length >= 1 && (e.also || []).every((m) => !!st[m]);
+}), '추가 운동 전부: 도구 + 주 부위 + 보조 부위 + 자극 데이터(스트레칭은 의도적으로 없음)');
+const addedByGroup = {};
+added.forEach((n) => { const m = Catalog.get(n).muscle; addedByGroup[m] = (addedByGroup[m] || 0) + 1; });
+['forearms', 'triceps', 'biceps', 'calves', 'adductors', 'mobility'].forEach((m) => ok((addedByGroup[m] || 0) >= 4, `얇은 그룹 보강: ${m} +${addedByGroup[m] || 0}개`));
+ok(added.filter((n) => ['hamstrings', 'quads', 'shoulder', 'core'].indexOf(Catalog.get(n).muscle) !== -1 && ['bodyweight', 'barbell', 'dumbbell', 'kettlebell', 'other'].indexOf(Catalog.get(n).equipment) !== -1).length > 0, '기능성(클린·스내치 등) 추가됨');
+['band', 'ezbar', 'landmine'].forEach((eq) => ok((byEquip[eq] || []).length >= 3, `${eq} 필터에 3개 이상 (${(byEquip[eq] || []).length}개: ${(byEquip[eq] || []).join(', ')})`));
+ok(Catalog.EQUIPMENT_KEYS.every((k) => read('index.html').indexOf(`<option value="${k}">`) !== -1), 'index.html 도구 선택 목록에 모든 도구 키가 있음');
+ok(/id: 'band'/.test(read('exercisePicker.js')) && /id: 'ezbar'/.test(read('exercisePicker.js')) && /id: 'landmine'/.test(read('exercisePicker.js')), '피커 도구 목록에 밴드/이지바/랜드마인');
+ok(EP.getEquipmentType('내 밴드 운동') === 'band' && EP.getEquipmentType('이지바 프레스') === 'ezbar' && EP.getEquipmentType('랜드마인 스쿼트') === 'landmine', '직접 입력 이름도 밴드/이지바/랜드마인 추측');
+// 새 운동도 회복 계산에 쓰이는 부위가 나옴 (유산소/스트레칭 제외)
+ok(muscles('조트만 컬')[0] === 'biceps' && muscles('조트만 컬').includes('forearms'), '조트만 컬 → 이두 + 전완');
+ok(muscles('파워 클린').join() === 'hamstrings,back,shoulder,quads', '파워 클린 → 둔근/햄스트링 + 등·어깨·대퇴사두');
+ok(muscles('흉추 회전').length === 0 && acts('흉추 회전').includes('mobility'), '흉추 회전 → 스트레칭(회복 계산 제외)');
+// 대표 운동이 추천 위쪽에 남음(가나다순 아님)
+const chestTop = sb.__EM.getExercisesForMuscle('chest', { minLevel: 3, limit: 3 }).map((x) => x.name);
+ok(chestTop[0] === '벤치 프레스', `가슴 추천 맨 위는 대표 운동(벤치 프레스) (실제 ${chestTop.join(', ')})`);
 
 // 7. 사전을 못 불러와도(구버전 캐시 등) 앱이 깨지지 않음
 const sb2 = makeSandbox(false);

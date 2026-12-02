@@ -2,7 +2,7 @@
 // RECOVR - 운동 사전 (도구 + 주 부위를 이름 추측이 아니라 '데이터'로 저장)
 //
 // 운동 이름(기존 기록에 저장된 그대로) → { equipment, muscle, also? }
-//   equipment : 도구  barbell | dumbbell | machine | cable | bodyweight | kettlebell | other
+//   equipment : 도구  barbell | dumbbell | machine | cable | bodyweight | kettlebell | band(밴드) | ezbar(이지바) | landmine(랜드마인) | other
 //   muscle    : 주 부위. 근력은 MUSCLE_ORDER 키(chest, back, shoulder, biceps, triceps,
 //               quads, hamstrings, adductors, calves, core, forearms),
 //               유산소는 'cardio', 스트레칭은 'mobility' (회복 계산에서 제외)
@@ -14,7 +14,7 @@
 // ============================================================
 
 const ExerciseCatalog = (() => {
-  const EQUIPMENT_KEYS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'other'];
+  const EQUIPMENT_KEYS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'ezbar', 'landmine', 'other'];
   const STRENGTH_MUSCLE_KEYS = ['chest', 'back', 'shoulder', 'biceps', 'triceps', 'quads', 'hamstrings', 'adductors', 'calves', 'core', 'forearms'];
   const ACTIVITY_KEYS = ['cardio', 'mobility'];
 
@@ -210,6 +210,112 @@ const ExerciseCatalog = (() => {
     '필라테스': { equipment: 'bodyweight', muscle: 'mobility' },
     '워밍업': { equipment: 'bodyweight', muscle: 'mobility' },
     '쿨다운': { equipment: 'bodyweight', muscle: 'mobility' },
+    // ── 추가 운동 (item 4) ──
+
+    // 전완
+    '플레이트 핀치': { equipment: 'other', muscle: 'forearms' },
+    '리스트 롤러': { equipment: 'other', muscle: 'forearms' },
+    '케이블 리스트 컬': { equipment: 'cable', muscle: 'forearms' },
+    '그립 트레이너': { equipment: 'other', muscle: 'forearms' },
+
+    // 이두
+    '이지바 컬': { equipment: 'ezbar', muscle: 'biceps' },
+    '머신 컬': { equipment: 'machine', muscle: 'biceps' },
+    '리버스 컬': { equipment: 'ezbar', muscle: 'biceps', also: ['forearms'] },
+    '드래그 컬': { equipment: 'barbell', muscle: 'biceps' },
+    '21컬': { equipment: 'barbell', muscle: 'biceps' },
+    '케이블 해머 컬': { equipment: 'cable', muscle: 'biceps' },
+    '밴드 컬': { equipment: 'band', muscle: 'biceps' },
+    '조트만 컬': { equipment: 'dumbbell', muscle: 'biceps', also: ['forearms'] },
+
+    // 삼두
+    '덤벨 킥백': { equipment: 'dumbbell', muscle: 'triceps' },
+    '바 푸시다운': { equipment: 'cable', muscle: 'triceps' },
+    '원암 푸시다운': { equipment: 'cable', muscle: 'triceps' },
+    '벤치 딥스': { equipment: 'bodyweight', muscle: 'triceps', also: ['chest'] },
+    '다이아몬드 푸시업': { equipment: 'bodyweight', muscle: 'triceps', also: ['chest'] },
+    'JM 프레스': { equipment: 'barbell', muscle: 'triceps', also: ['chest'] },
+    '밴드 푸시다운': { equipment: 'band', muscle: 'triceps' },
+    '머신 트라이셉스 익스텐션': { equipment: 'machine', muscle: 'triceps' },
+
+    // 종아리
+    '스미스 카프레이즈': { equipment: 'machine', muscle: 'calves' },
+    '덤벨 카프레이즈': { equipment: 'dumbbell', muscle: 'calves' },
+    '티비얼 레이즈': { equipment: 'bodyweight', muscle: 'calves' },
+    '토 워크': { equipment: 'bodyweight', muscle: 'calves' },
+
+    // 내전/외전
+    '케이블 어브덕션': { equipment: 'cable', muscle: 'adductors' },
+    '케이블 어덕션': { equipment: 'cable', muscle: 'adductors' },
+    '사이드 레그레이즈': { equipment: 'bodyweight', muscle: 'adductors' },
+    '밴드 사이드 스텝': { equipment: 'band', muscle: 'adductors' },
+    '클램쉘': { equipment: 'band', muscle: 'adductors', also: ['hamstrings'] },
+    '파이어하이드런트': { equipment: 'bodyweight', muscle: 'adductors', also: ['hamstrings'] },
+
+    // 스트레칭
+    '햄스트링 스트레칭': { equipment: 'bodyweight', muscle: 'mobility' },
+    '대퇴사두 스트레칭': { equipment: 'bodyweight', muscle: 'mobility' },
+    '힙 플렉서 스트레칭': { equipment: 'bodyweight', muscle: 'mobility' },
+    '가슴 스트레칭': { equipment: 'bodyweight', muscle: 'mobility' },
+    '어깨 스트레칭': { equipment: 'bodyweight', muscle: 'mobility' },
+    '고양이 낙타 자세': { equipment: 'bodyweight', muscle: 'mobility' },
+    '비둘기 자세': { equipment: 'bodyweight', muscle: 'mobility' },
+    '흉추 회전': { equipment: 'bodyweight', muscle: 'mobility' },
+
+    // 기능성
+    '파워 클린': { equipment: 'barbell', muscle: 'hamstrings', also: ['back', 'shoulder', 'quads'] },
+    '행 클린': { equipment: 'barbell', muscle: 'hamstrings', also: ['back', 'shoulder', 'quads'] },
+    '바벨 스내치': { equipment: 'barbell', muscle: 'hamstrings', also: ['shoulder', 'back', 'quads'] },
+    '푸시 프레스': { equipment: 'barbell', muscle: 'shoulder', also: ['triceps', 'quads'] },
+    '쓰러스터': { equipment: 'barbell', muscle: 'quads', also: ['shoulder'] },
+    '월볼': { equipment: 'other', muscle: 'quads', also: ['shoulder', 'core'] },
+    '케틀벨 프레스': { equipment: 'kettlebell', muscle: 'shoulder', also: ['triceps'] },
+    '베어 크롤': { equipment: 'bodyweight', muscle: 'core', also: ['shoulder'] },
+
+    // 가슴
+    '덤벨 플라이': { equipment: 'dumbbell', muscle: 'chest' },
+    '인클라인 덤벨 플라이': { equipment: 'dumbbell', muscle: 'chest' },
+    '덤벨 디클라인 프레스': { equipment: 'dumbbell', muscle: 'chest' },
+    '디클라인 푸시업': { equipment: 'bodyweight', muscle: 'chest' },
+    '케이블 인클라인 플라이': { equipment: 'cable', muscle: 'chest' },
+
+    // 등
+    '바벨 슈러그': { equipment: 'barbell', muscle: 'back' },
+    '덤벨 슈러그': { equipment: 'dumbbell', muscle: 'back' },
+    '친업': { equipment: 'bodyweight', muscle: 'back' },
+    '펜들레이 로우': { equipment: 'barbell', muscle: 'back' },
+    '랙 풀': { equipment: 'barbell', muscle: 'back', also: ['hamstrings'] },
+    '슈퍼맨': { equipment: 'bodyweight', muscle: 'back' },
+    '랜드마인 로우': { equipment: 'landmine', muscle: 'back', also: ['biceps'] },
+    '이지바 로우': { equipment: 'ezbar', muscle: 'back', also: ['biceps'] },
+
+    // 어깨
+    '머신 레터럴 레이즈': { equipment: 'machine', muscle: 'shoulder' },
+    '벤트오버 레터럴 레이즈': { equipment: 'dumbbell', muscle: 'shoulder' },
+    '케이블 리어 델트 플라이': { equipment: 'cable', muscle: 'shoulder' },
+    'Y레이즈': { equipment: 'dumbbell', muscle: 'shoulder' },
+    '랜드마인 프레스': { equipment: 'landmine', muscle: 'shoulder', also: ['chest', 'triceps'] },
+    '밴드 페이스 풀': { equipment: 'band', muscle: 'shoulder' },
+    '어깨 외회전': { equipment: 'band', muscle: 'shoulder' },
+
+    // 대퇴사두
+    '피스톨 스쿼트': { equipment: 'bodyweight', muscle: 'quads' },
+    '박스 스쿼트': { equipment: 'barbell', muscle: 'quads' },
+    '스미스 런지': { equipment: 'machine', muscle: 'quads' },
+    '스모 스쿼트': { equipment: 'dumbbell', muscle: 'quads', also: ['adductors'] },
+
+    // 둔근/햄스트링
+    '스모 데드리프트': { equipment: 'barbell', muscle: 'hamstrings', also: ['back', 'quads'] },
+    '스티프 레그 데드리프트': { equipment: 'barbell', muscle: 'hamstrings' },
+    '케이블 풀스루': { equipment: 'cable', muscle: 'hamstrings' },
+    '45도 하이퍼익스텐션': { equipment: 'machine', muscle: 'hamstrings', also: ['back'] },
+
+    // 코어
+    '팔로프 프레스': { equipment: 'cable', muscle: 'core' },
+    '할로우 홀드': { equipment: 'bodyweight', muscle: 'core' },
+    '플랭크 숄더탭': { equipment: 'bodyweight', muscle: 'core' },
+    '버드독': { equipment: 'bodyweight', muscle: 'core' },
+    '랜드마인 로테이션': { equipment: 'landmine', muscle: 'core' },
   };
 
   function norm(name) {

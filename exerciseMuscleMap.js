@@ -170,6 +170,105 @@ const ExerciseMuscleMap = (() => {
     '케틀벨 클린': { hamstrings: 3, back: 2, shoulder: 2, core: 1, forearms: 2 },
     '케틀벨 스내치': { hamstrings: 3, shoulder: 2, back: 2, core: 1, forearms: 2 },
     '터키시 겟업': { core: 3, shoulder: 2, forearms: 1 },
+    // ── 추가 운동 (item 4) ──
+
+    // 전완
+    '플레이트 핀치': { forearms: 3, back: 1 },
+    '리스트 롤러': { forearms: 3, shoulder: 1 },
+    '케이블 리스트 컬': { forearms: 3 },
+    '그립 트레이너': { forearms: 3 },
+
+    // 이두
+    '이지바 컬': { biceps: 3, forearms: 1 },
+    '머신 컬': { biceps: 3, forearms: 1 },
+    '리버스 컬': { biceps: 3, forearms: 3 },
+    '드래그 컬': { biceps: 3, forearms: 1 },
+    '21컬': { biceps: 3, forearms: 1 },
+    '케이블 해머 컬': { biceps: 3, forearms: 2 },
+    '밴드 컬': { biceps: 3, forearms: 1 },
+    '조트만 컬': { biceps: 3, forearms: 3 },
+
+    // 삼두
+    '덤벨 킥백': { triceps: 3, shoulder: 1 },
+    '바 푸시다운': { triceps: 3, forearms: 1 },
+    '원암 푸시다운': { triceps: 3 },
+    '벤치 딥스': { triceps: 3, chest: 2, shoulder: 1 },
+    '다이아몬드 푸시업': { triceps: 3, chest: 2, shoulder: 2, core: 1 },
+    'JM 프레스': { triceps: 3, chest: 2, shoulder: 1 },
+    '밴드 푸시다운': { triceps: 3 },
+    '머신 트라이셉스 익스텐션': { triceps: 3 },
+
+    // 종아리
+    '스미스 카프레이즈': { calves: 3 },
+    '덤벨 카프레이즈': { calves: 3 },
+    '티비얼 레이즈': { calves: 3 },
+    '토 워크': { calves: 3, core: 1 },
+
+    // 내전/외전
+    '케이블 어브덕션': { adductors: 3, hamstrings: 1 },
+    '케이블 어덕션': { adductors: 3 },
+    '사이드 레그레이즈': { adductors: 3, core: 1 },
+    '밴드 사이드 스텝': { adductors: 3, quads: 1 },
+    '클램쉘': { adductors: 3, hamstrings: 2 },
+    '파이어하이드런트': { adductors: 3, hamstrings: 2, core: 1 },
+
+    // 스트레칭
+
+    // 기능성
+    '파워 클린': { hamstrings: 3, back: 2, shoulder: 2, quads: 2, core: 1, forearms: 1 },
+    '행 클린': { hamstrings: 3, back: 2, shoulder: 2, quads: 2, core: 1, forearms: 1 },
+    '바벨 스내치': { hamstrings: 3, shoulder: 2, back: 2, quads: 2, core: 1, forearms: 1 },
+    '푸시 프레스': { shoulder: 3, triceps: 2, quads: 2, core: 1 },
+    '쓰러스터': { quads: 3, shoulder: 2, hamstrings: 2, core: 1 },
+    '월볼': { quads: 3, shoulder: 2, core: 2, hamstrings: 1 },
+    '케틀벨 프레스': { shoulder: 3, triceps: 2, core: 1 },
+    '베어 크롤': { core: 3, shoulder: 2, quads: 1 },
+
+    // 가슴
+    '덤벨 플라이': { chest: 3, shoulder: 1 },
+    '인클라인 덤벨 플라이': { chest: 3, shoulder: 2 },
+    '덤벨 디클라인 프레스': { chest: 3, triceps: 2, shoulder: 1 },
+    '디클라인 푸시업': { chest: 3, shoulder: 2, triceps: 2, core: 1 },
+    '케이블 인클라인 플라이': { chest: 3, shoulder: 2 },
+
+    // 등
+    '바벨 슈러그': { back: 3, forearms: 2, shoulder: 1 },
+    '덤벨 슈러그': { back: 3, forearms: 2, shoulder: 1 },
+    '친업': { back: 3, biceps: 3, forearms: 2, core: 1 },
+    '펜들레이 로우': { back: 3, biceps: 2, hamstrings: 1, core: 2 },
+    '랙 풀': { back: 3, hamstrings: 2, core: 2, forearms: 2 },
+    '슈퍼맨': { back: 3, hamstrings: 1 },
+    '랜드마인 로우': { back: 3, biceps: 2, core: 1 },
+    '이지바 로우': { back: 3, biceps: 2, core: 1 },
+
+    // 어깨
+    '머신 레터럴 레이즈': { shoulder: 3 },
+    '벤트오버 레터럴 레이즈': { shoulder: 3, back: 2 },
+    '케이블 리어 델트 플라이': { shoulder: 3, back: 1 },
+    'Y레이즈': { shoulder: 3, back: 2 },
+    '랜드마인 프레스': { shoulder: 3, chest: 2, triceps: 2, core: 1 },
+    '밴드 페이스 풀': { shoulder: 3, back: 2 },
+    '어깨 외회전': { shoulder: 3 },
+
+    // 대퇴사두
+    '피스톨 스쿼트': { quads: 3, hamstrings: 2, core: 2 },
+    '박스 스쿼트': { quads: 3, hamstrings: 2, core: 2 },
+    '스미스 런지': { quads: 3, hamstrings: 2 },
+    '스모 스쿼트': { quads: 3, adductors: 2, hamstrings: 2 },
+
+    // 둔근/햄스트링
+    '스모 데드리프트': { hamstrings: 3, back: 2, quads: 2, adductors: 2, core: 2, forearms: 2 },
+    '스티프 레그 데드리프트': { hamstrings: 3, back: 2, core: 1, forearms: 1 },
+    '케이블 풀스루': { hamstrings: 3, core: 1 },
+    '45도 하이퍼익스텐션': { hamstrings: 3, back: 2, core: 1 },
+
+    // 코어
+    '팔로프 프레스': { core: 3, shoulder: 1 },
+    '할로우 홀드': { core: 3 },
+    '플랭크 숄더탭': { core: 3, shoulder: 2 },
+    '버드독': { core: 3, hamstrings: 1, back: 1 },
+    '랜드마인 로테이션': { core: 3, shoulder: 1 },
+
     // 유산소(러닝·사이클 등)·스트레칭/모빌리티·배틀로프(유산소)는
     // 근육 회복 계산에서 제외하는 활동이라 의도적으로 자극 프로필을 두지 않음.
   };
@@ -252,6 +351,11 @@ const ExerciseMuscleMap = (() => {
     const names = getCatalogNames();
     const results = [];
 
+    // 같은 자극 단계끼리는 가나다순이 아니라 목록 순서(최근 한 운동 → 대표 운동 → 나중에 추가된 운동)를 따른다.
+    // 운동이 늘어나도 벤치 프레스·스쿼트 같은 대표 운동이 추천 위쪽에 남도록 하기 위함.
+    const orderIndex = new Map();
+    names.forEach((name, i) => { if (!orderIndex.has(name)) orderIndex.set(name, i); });
+
     names.forEach((name) => {
       const stim = getStimulation(name);
       const level = stim[muscleKey];
@@ -273,7 +377,7 @@ const ExerciseMuscleMap = (() => {
 
     results.sort((a, b) => {
       if (b.level !== a.level) return b.level - a.level;
-      return a.name.localeCompare(b.name, 'ko');
+      return orderIndex.get(a.name) - orderIndex.get(b.name);
     });
 
     // 동일 정규화명 중복 제거
