@@ -99,7 +99,7 @@ const CelebrateFx = (() => {
       .cfx-sub {
         margin-top: 8px;
         font-size: 13px;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
         line-height: 1.45;
       }
       .cfx-streak {

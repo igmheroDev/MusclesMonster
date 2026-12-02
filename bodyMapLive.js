@@ -91,7 +91,7 @@ const BodyMapLive = (() => {
       }
       .bml-sub {
         font-size: 10px;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
         margin-top: 2px;
       }
       .bml-flip {
@@ -184,7 +184,7 @@ const BodyMapLive = (() => {
         display: flex;
         justify-content: space-between;
         font-size: 11px;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
       }
       .bml-load-label b { color: ${MINT}; font-weight: 700; }
       .bml-load-track {
@@ -225,7 +225,7 @@ const BodyMapLive = (() => {
       .bml-empty {
         text-align: center;
         font-size: 11px;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
         padding: 8px 4px 4px;
       }
       @media (prefers-reduced-motion: reduce) {

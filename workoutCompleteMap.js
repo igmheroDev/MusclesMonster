@@ -138,7 +138,7 @@ const WorkoutCompleteMap = (() => {
         text-align: center;
         margin-top: 4px;
         font-size: 12.5px;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
       }
       .wcm-map-wrap {
         width: min(230px, 78%);
@@ -210,7 +210,7 @@ const WorkoutCompleteMap = (() => {
         font-size: 10px;
         letter-spacing: 0.12em;
         text-transform: uppercase;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
         font-weight: 700;
       }
       .wcm-section::before, .wcm-section::after {
@@ -262,7 +262,7 @@ const WorkoutCompleteMap = (() => {
       .wcm-secondary {
         border: none;
         background: transparent;
-        color: var(--muted, #6b6b85);
+        color: var(--muted, #8a8aa4);
         font-size: 13px;
         padding: 8px;
         cursor: pointer;
