@@ -42,6 +42,10 @@ const BackupReminder = (() => {
   /** 자동 파일 백업이 연결돼 있으면(예: Android Chrome) 알림이 필요 없다. */
   function autoBackupActive() {
     try {
+      // 백업 모듈은 늦게 불러올 수 있다. 아직 없으면 '연결됨' 표시(localStorage)만 믿는다.
+      if (typeof BackupWriter === 'undefined' && typeof LazyScripts !== 'undefined') {
+        return localStorage.getItem('recovr_backup_linked') === 'true';
+      }
       const supported = typeof BackupWriter !== 'undefined' && BackupWriter.supportsAutoFileBackup && BackupWriter.supportsAutoFileBackup();
       return !!supported && localStorage.getItem('recovr_backup_linked') === 'true';
     } catch (_) { return false; }

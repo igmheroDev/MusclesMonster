@@ -3979,6 +3979,7 @@
 </div>
 
 <script src="storageGuard.js"></script>
+<script src="lazyLoader.js"></script>
 <script src="exerciseCatalog.js"></script>
 <script src="app.js"></script>
 <script src="userProfile.js"></script>
@@ -3999,12 +4000,6 @@
 <script src="exerciseMuscleMap.js"></script>
 <script src="exerciseStimHeatmap.js"></script>
 <script src="bodyMap3d.js"></script>
-<script src="bodyMapLive.js"></script>
-<script src="workoutCompleteMap.js"></script>
-<script src="backupStorage.js"></script>
-<script src="backupWriter.js"></script>
-<script src="backupReconnect.js"></script>
-<script src="backupOnComplete.js"></script>
 <script src="backupReminder.js"></script>
 <script src="recommendation.js"></script>
 <script src="workoutAdvice.js"></script>
@@ -4017,32 +4012,48 @@
 <script src="microAnim.js"></script>
 <script src="celebrateFx.js"></script>
 <script src="comboFx.js"></script>
-<script src="hypeFx.js"></script>
 <script src="muscleGrowthTracker.js"></script>
 <script src="muscleGrowthDetail.js"></script>
-<script src="workoutCelebrateVideo.js"></script>
 <script src="youtubeSearchLink.js"></script>
 <script src="navTabHighlight.js"></script>
 <script src="heatmapModeTabs.js"></script>
 <script src="heatmap3dModes.js"></script>
 <script src="homeBodyMapDetail.js"></script>
 <script src="appBackStack.js"></script>
-<script src="prTrendDetail.js"></script>
-<script src="listQuickActions.js"></script>
-<script src="cardioListQuickActions.js"></script>
-<script src="trendChartQuickActions.js"></script>
-<script>init(); ExercisePicker.init(); if (typeof ExerciseStimHeatmap !== 'undefined') ExerciseStimHeatmap.init(); if (typeof YoutubeSearchLink !== 'undefined') YoutubeSearchLink.init(); if (typeof HeatmapModeTabs !== 'undefined') HeatmapModeTabs.init(); if (typeof ListQuickActions !== 'undefined') ListQuickActions.init(); if (typeof CardioListQuickActions !== 'undefined') CardioListQuickActions.init(); if (typeof TrendChartQuickActions !== 'undefined') TrendChartQuickActions.init(); if (typeof AppBackStack !== 'undefined') AppBackStack.init({ modules: {
-      ExerciseStimHeatmap: typeof ExerciseStimHeatmap !== 'undefined' ? ExerciseStimHeatmap : null,
-      ExercisePicker: typeof ExercisePicker !== 'undefined' ? ExercisePicker : null,
-      WorkoutCelebrateVideo: typeof WorkoutCelebrateVideo !== 'undefined' ? WorkoutCelebrateVideo : null,
-      WorkoutCompleteMap: typeof WorkoutCompleteMap !== 'undefined' ? WorkoutCompleteMap : null,
-      PrTrendDetail: typeof PrTrendDetail !== 'undefined' ? PrTrendDetail : null,
-      MuscleGrowthDetail: typeof MuscleGrowthDetail !== 'undefined' ? MuscleGrowthDetail : null,
-      CardioListQuickActions: typeof CardioListQuickActions !== 'undefined' ? CardioListQuickActions : null,
-      AiCoach: typeof AiCoach !== 'undefined' ? AiCoach : null,
-      CelebrateFx: typeof CelebrateFx !== 'undefined' ? CelebrateFx : null,
-      RestTimer: typeof RestTimer !== 'undefined' ? RestTimer : null,
-      HomeBodyMapDetail: typeof HomeBodyMapDetail !== 'undefined' ? HomeBodyMapDetail : null
-    }});</script>
+<script>init(); ExercisePicker.init(); if (typeof ExerciseStimHeatmap !== 'undefined') ExerciseStimHeatmap.init(); if (typeof YoutubeSearchLink !== 'undefined') YoutubeSearchLink.init(); if (typeof HeatmapModeTabs !== 'undefined') HeatmapModeTabs.init();
+    // 나중에 불러오는 모듈은 undefined 일 수 있으므로 getter 로 늦게 연결한다.
+    function recovrBackStackModules() {
+      return {
+        ExerciseStimHeatmap: typeof ExerciseStimHeatmap !== 'undefined' ? ExerciseStimHeatmap : null,
+        ExercisePicker: typeof ExercisePicker !== 'undefined' ? ExercisePicker : null,
+        WorkoutCelebrateVideo: typeof WorkoutCelebrateVideo !== 'undefined' ? WorkoutCelebrateVideo : null,
+        WorkoutCompleteMap: typeof WorkoutCompleteMap !== 'undefined' ? WorkoutCompleteMap : null,
+        PrTrendDetail: typeof PrTrendDetail !== 'undefined' ? PrTrendDetail : null,
+        MuscleGrowthDetail: typeof MuscleGrowthDetail !== 'undefined' ? MuscleGrowthDetail : null,
+        CardioListQuickActions: typeof CardioListQuickActions !== 'undefined' ? CardioListQuickActions : null,
+        AiCoach: typeof AiCoach !== 'undefined' ? AiCoach : null,
+        CelebrateFx: typeof CelebrateFx !== 'undefined' ? CelebrateFx : null,
+        RestTimer: typeof RestTimer !== 'undefined' ? RestTimer : null,
+        HomeBodyMapDetail: typeof HomeBodyMapDetail !== 'undefined' ? HomeBodyMapDetail : null
+      };
+    }
+    if (typeof ListQuickActions !== 'undefined') ListQuickActions.init(); if (typeof CardioListQuickActions !== 'undefined') CardioListQuickActions.init(); if (typeof TrendChartQuickActions !== 'undefined') TrendChartQuickActions.init();
+    if (typeof AppBackStack !== 'undefined') AppBackStack.init({ modules: recovrBackStackModules() });
+    if (typeof LazyScripts !== 'undefined') {
+      // 불러온 뒤: 뒤로가기 처리에 새 모듈을 연결하고, 각 모듈을 시작한다.
+      const rewireBackStack = () => { if (typeof AppBackStack !== 'undefined') AppBackStack.init({ modules: recovrBackStackModules() }); };
+      LazyScripts.onLoaded('quick', () => {
+        if (typeof ListQuickActions !== 'undefined') ListQuickActions.init();
+        if (typeof CardioListQuickActions !== 'undefined') CardioListQuickActions.init();
+        if (typeof TrendChartQuickActions !== 'undefined') TrendChartQuickActions.init();
+        rewireBackStack();
+      });
+      LazyScripts.onLoaded('fx', rewireBackStack);
+      LazyScripts.onLoaded('backup', () => {
+        if (typeof updateBackupGuideText === 'function') updateBackupGuideText();
+        if (typeof updateBackupStatus === 'function') updateBackupStatus();
+      });
+      LazyScripts.scheduleIdle();
+    }</script>
 </body>
 </html>

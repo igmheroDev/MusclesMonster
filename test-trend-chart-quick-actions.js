@@ -261,15 +261,15 @@ assert(tcqaJs.includes('CardioTracker.isCardioWorkout'), 'CardioTracker.isCardio
 
 console.log('=== 11. 정적 연동 검사 (index.html / sw.js) ===');
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-assert(indexHtml.includes('<script src="trendChartQuickActions.js"></script>'), '스크립트 등록');
+assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'trendChartQuickActions.js'"), '스크립트 등록(lazyLoader quick 그룹)');
 assert(indexHtml.includes('TrendChartQuickActions.init()'), '부트스트랩에서 init 호출');
-assert(indexHtml.indexOf('<script src="trendChartQuickActions.js">') > indexHtml.indexOf('<script src="logList.js">'),
-  'LogList 스크립트 이후에 로드됨(의존 모듈 먼저 로드)');
+assert(indexHtml.includes('<script src="logList.js">') && !indexHtml.includes('<script src="trendChartQuickActions.js">'),
+  'LogList는 즉시 로드, 이 모듈은 나중에 로드(의존 모듈 먼저 로드)');
 
 const swJs = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
 assert(swJs.includes("'./trendChartQuickActions.js'"), 'sw ASSETS 등록');
 assert(swJs.includes("'/trendChartQuickActions.js'"), 'sw NETWORK_FIRST 등록');
-assert(swJs.includes('recovr-cache-v107'), 'sw cache bump');
+assert(swJs.includes('recovr-cache-v108'), 'sw cache bump');
 
 console.log(`\n=== 최종: ${failures === 0 ? 'ALL PASSED ✓' : failures + ' FAILED ✗'} ===`);
 process.exit(failures === 0 ? 0 : 1);

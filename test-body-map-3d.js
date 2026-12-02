@@ -173,14 +173,14 @@ assert(fs.existsSync(path.join(__dirname, 'vendor/MODEL_SOURCE.md')), 'model sou
 assert(fs.existsSync(path.join(__dirname, 'vendor/three.LICENSE.txt')), 'three license');
 
 const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
-assert(sw.includes('recovr-cache-v107'), 'sw cache v90');
+assert(sw.includes('recovr-cache-v108'), 'sw cache v90');
 assert(sw.includes('bodyMap3d.js'), 'sw caches bodyMap3d');
 assert(sw.includes('vendor/three.module.min.js'), 'sw caches three');
 assert(sw.includes('vendor/anatomy/muscles-body.glb'), 'sw caches anatomy glb');
 
 const index = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 assert(index.includes('bodyMap3d.js'), 'index loads bodyMap3d');
-assert(index.indexOf('bodyMap3d.js') < index.indexOf('bodyMapLive.js'), 'bodyMap3d before live');
+assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'bodyMapLive.js'") && index.includes('<script src="bodyMap3d.js"'), 'bodyMap3d eager; live lazy-loaded after it');
 
 const live = fs.readFileSync(path.join(__dirname, 'bodyMapLive.js'), 'utf8');
 assert(live.includes('BodyMap3D'), 'live wires BodyMap3D');
