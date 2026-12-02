@@ -3345,6 +3345,8 @@
       <div class="week-bar" id="weekBar"></div>
     </div>
 
+    <div id="backupReminderHost"></div>
+
     <div id="homeStatusSummary"></div>
 
     <div id="muscleGrowthCard"></div>
@@ -3570,7 +3572,7 @@
     <div class="settings-row">
       <div>
         <div class="sr-label">전체 데이터 내보내기</div>
-        <div class="sr-sub">JSON 파일로 백업</div>
+        <div class="sr-sub" id="lastBackupInfo">JSON 파일로 백업</div>
       </div>
       <span class="add-link" onclick="exportData()">내보내기</span>
     </div>
@@ -3976,6 +3978,7 @@
   </div>
 </div>
 
+<script src="storageGuard.js"></script>
 <script src="exerciseCatalog.js"></script>
 <script src="app.js"></script>
 <script src="userProfile.js"></script>
@@ -4002,6 +4005,7 @@
 <script src="backupWriter.js"></script>
 <script src="backupReconnect.js"></script>
 <script src="backupOnComplete.js"></script>
+<script src="backupReminder.js"></script>
 <script src="recommendation.js"></script>
 <script src="workoutAdvice.js"></script>
 <script src="homeStatusSummary.js"></script>
