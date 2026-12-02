@@ -1,5 +1,5 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v101';
+const CACHE_NAME = 'recovr-cache-v102';
 const ASSETS = [
   './',
   './index.html',

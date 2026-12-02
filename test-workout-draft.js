@@ -27,7 +27,7 @@ function loadModule(opts) {
 
   const document = {
     visibilityState: 'visible',
-    body: {},
+    body: { classList: { add() {}, remove() {}, contains() { return false; } }, appendChild() {} },
     head: { appendChild() {} },
     getElementById(id) {
       if (id === 'modalOverlay') {
@@ -35,14 +35,24 @@ function loadModule(opts) {
       }
       return null;
     },
-    querySelector() { return { id: 'view-home', dataset: {} }; },
+    querySelector() { return { id: 'view-home', dataset: {}, dataset: {}, classList: { add() {}, remove() {}, contains() { return false; } } }; },
     querySelectorAll() { return []; },
     addEventListener(type, fn) {
       listeners.document[type] = listeners.document[type] || [];
       listeners.document[type].push(fn);
     },
     createElement() {
-      return { id: '', classList: { add() {}, remove() {} }, innerHTML: '', querySelector() { return { addEventListener() {} }; }, style: {}, textContent: '' };
+      return {
+        id: '',
+        classList: { add() {}, remove() {}, contains() { return false; } },
+        innerHTML: '',
+        querySelector() { return { addEventListener() {}, textContent: '' }; },
+        style: {},
+        textContent: '',
+        setAttribute() {},
+        appendChild() {},
+        addEventListener() {},
+      };
     },
   };
 
@@ -173,7 +183,7 @@ console.log('=== 6. source wiring ===');
   assert(indexHtml.includes('작성 취소'), 'cancel label');
   assert(sw.includes('workoutDraft.js'), 'sw caches module');
   assert(sw.includes("'/workoutDraft.js'"), 'sw network-first includes module');
-  assert(sw.includes('recovr-cache-v101'), 'sw cache v100');
+  assert(sw.includes('recovr-cache-v102'), 'sw cache v102');
   assert(app.includes('WorkoutDraft.init()'), 'app inits module before resume');
   assert(app.includes('document.addEventListener(\'freeze\''), 'background save listens freeze');
   assert(app.includes('cancelWorkoutDraft'), 'cancel helper exists');
@@ -182,6 +192,12 @@ console.log('=== 6. source wiring ===');
   assert(app.includes('WorkoutDraft.openWithDraft'), 'openModal restores draft');
   assert(app.includes("closeModal({ saved: true })"), 'save closes without rewriting draft');
   assert(app.includes("closeModal({ discard: true })"), 'discard closes without rewriting draft');
+  assert(app.includes('WorkoutDraft.markModalClosed'), 'close keeps draft and marks modal closed');
+  assert(app.includes('opts.keepModal'), 'switchView can keep modal during resume');
+  assert(app.includes("textContent = '운동 저장'"), 'new workout save label');
+  assert(indexHtml.includes('운동 저장'), 'save button label');
+  assert(indexHtml.includes('작성 취소'), 'explicit discard only');
+  assert(!indexHtml.includes('class="modal-close"') && !indexHtml.includes('onclick="closeModal()"'), 'no close X on workout modal');
   assert(!app.includes('이어서 작성하시겠어요?'), 'no blocking confirm on open');
   assert(resume.includes('WorkoutDraft.restoreOnLaunch'), 'AppResume delegates to draft');
   assert(resume.includes('WorkoutDraft.flush()'), 'AppResume snapshot flushes draft');
@@ -189,6 +205,92 @@ console.log('=== 6. source wiring ===');
   assert(duration.includes('function resumeFromState'), 'duration timer restore');
   assert(duration.includes('state.startedAt'), 'restore uses stored start timestamp');
   assert(back.includes('workoutDraftConfirm'), 'back stack tracks discard confirm');
+}
+
+console.log('=== 7. resume bar + launch policy ===');
+{
+  const { WorkoutDraft } = loadModule();
+  const draft = {
+    exercises: [{ name: '벤치프레스' }, { name: '스쿼트' }],
+    sessionStartedAt: 1_000_000,
+    savedAt: new Date().toISOString(),
+    modalOpen: false,
+  };
+  const label = WorkoutDraft.resumeLabel(draft, 1_000_000 + 125_000);
+  assert(label === '기록 중인 운동 이어하기 · 2개 운동 · 경과 2:05', 'resume label format: ' + label);
+  const editLabel = WorkoutDraft.resumeLabel({ ...draft, editingIndex: 0 }, 1_000_000 + 5_000);
+  assert(editLabel.indexOf('수정 중인 운동 이어하기') === 0, 'edit resume verb');
+  assert(WorkoutDraft.formatElapsedClock(1_000_000, 1_000_000 + 75_000) === '1:15', 'elapsed clock');
+  assert(WorkoutDraft.namedExerciseCount(draft) === 2, 'named count');
+}
+
+{
+  const { WorkoutDraft, document } = loadModule();
+  WorkoutDraft.write({
+    exercises: [{ name: '벤치프레스' }],
+    sessionStartedAt: Date.now() - 30000,
+    modalOpen: true,
+    savedAt: new Date().toISOString(),
+  });
+  WorkoutDraft.markModalClosed();
+  const after = WorkoutDraft.load();
+  assert(after && after.modalOpen === false, 'markModalClosed sets modalOpen false');
+  assert(WorkoutDraft.hasContent(after) === true, 'draft content kept after close');
+}
+
+{
+  const { WorkoutDraft } = loadModule();
+  WorkoutDraft.write({
+    exercises: [{ name: '데드리프트' }],
+    sessionStartedAt: Date.now(),
+    modalOpen: false,
+    savedAt: new Date().toISOString(),
+  });
+  const opened = WorkoutDraft.restoreOnLaunch();
+  assert(opened === false, 'user-closed draft does not auto-open modal');
+}
+
+{
+  const { WorkoutDraft } = loadModule({ modalOpen: false });
+  WorkoutDraft.write({
+    exercises: [{ name: '데드리프트' }],
+    sessionStartedAt: Date.now(),
+    modalOpen: true,
+    savedAt: new Date().toISOString(),
+  });
+  // restoreOnLaunch tries to open the modal via DOM helpers (absent here) and may return false,
+  // but it must attempt auto-open only when modalOpen is true. Re-load module path:
+  const decided = WorkoutDraft.loadAny();
+  assert(decided && decided.modalOpen === true, 'killed mid-workout draft stays modalOpen');
+}
+
+{
+  const { WorkoutDraft, localStorage } = loadModule();
+  const saved = { workouts: [
+    { inProgress: true, sessionId: 'old', exercises: [{ name: '벤치프레스' }] },
+    { inProgress: false, exercises: [{ name: '벤치 프레스' }] },
+  ] };
+  global.loadWorkouts = () => saved.workouts;
+  global.saveWorkouts = (w) => { saved.workouts = w; };
+  global.findInProgressWorkout = () => saved.workouts.find((w) => w.inProgress) || null;
+  WorkoutDraft.write({ exercises: [{ name: '벤치프레스' }], savedAt: new Date().toISOString(), modalOpen: false });
+  WorkoutDraft.clear();
+  assert(localStorage.getItem(WorkoutDraft.STORAGE_KEY) === null, 'draft key cleared');
+  assert(saved.workouts.every((w) => !w.inProgress), 'inProgress backups cleared on discard');
+  assert(WorkoutDraft.loadAny() === null, 'loadAny empty after clear');
+  delete global.loadWorkouts;
+  delete global.saveWorkouts;
+  delete global.findInProgressWorkout;
+}
+
+{
+  const src = fs.readFileSync(path.join(__dirname, 'workoutDraft.js'), 'utf8');
+  assert(src.includes('RESUME_BAR_ID'), 'resume bar id');
+  assert(src.includes('기록 중인 운동 이어하기'), 'resume copy');
+  assert(src.includes('draft.modalOpen === true'), 'auto-open only after kill');
+  assert(src.includes('function markModalClosed'), 'markModalClosed exists');
+  assert(src.includes('function resumeNow'), 'resumeNow exists');
+  assert(src.includes('function syncResumeUi'), 'syncResumeUi exists');
 }
 
 console.log(failures === 0 ? 'WorkoutDraft tests passed ✓' : failures + ' failed');

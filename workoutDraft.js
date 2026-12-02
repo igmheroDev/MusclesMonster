@@ -13,6 +13,9 @@ const WorkoutDraft = (() => {
   const STYLE_ID = 'workout-draft-styles';
   const BANNER_ID = 'workoutDraftBanner';
   const CONFIRM_ID = 'workoutDraftConfirm';
+  const RESUME_BAR_ID = 'workoutResumeBar';
+  const FAB_BADGE_ID = 'workoutResumeFabBadge';
+  const BODY_CLASS = 'has-workout-resume';
 
   let initialized = false;
   let listenersAttached = false;
@@ -21,6 +24,7 @@ const WorkoutDraft = (() => {
   let restoreDone = false;
   let sessionStartedAt = null;
   let suppressingSave = false;
+  let resumeTickId = null;
 
   function now() {
     return Date.now();
@@ -80,6 +84,31 @@ const WorkoutDraft = (() => {
     const start = Number(startedAt) || 0;
     if (!start) return null;
     return Math.max(1, Math.round(((at || now()) - start) / 60000));
+  }
+
+  function formatElapsedClock(startedAt, at) {
+    const sec = Math.max(0, elapsedSeconds(startedAt, 0, at));
+    const mm = Math.floor(sec / 60);
+    const ss = String(sec % 60).padStart(2, '0');
+    return mm + ':' + ss;
+  }
+
+  function namedExerciseCount(draft) {
+    return (draft && draft.exercises ? draft.exercises : []).filter((ex) => ex && String(ex.name || '').trim()).length;
+  }
+
+  function isEditDraft(draft) {
+    if (!draft) return false;
+    const idx = draft.editingIndex;
+    return idx === 0 || (typeof idx === 'number' && idx > 0);
+  }
+
+  function resumeLabel(draft, at) {
+    const n = namedExerciseCount(draft);
+    const start = (draft && (draft.sessionStartedAt || new Date(draft.savedAt || 0).getTime())) || 0;
+    const clock = formatElapsedClock(start, at);
+    const verb = isEditDraft(draft) ? '수정 중인 운동 이어하기' : '기록 중인 운동 이어하기';
+    return verb + ' · ' + n + '개 운동 · 경과 ' + clock;
   }
 
   function selectedTypeFromDom() {
@@ -142,10 +171,13 @@ const WorkoutDraft = (() => {
       view: getActiveView(),
       modalOpen: isModalOpen(),
       pickerOpen: isPickerOpen(),
+      modalScroll: 0,
       savedAt: new Date(now()).toISOString(),
     };
 
     if (typeof document !== 'undefined') {
+      const modalEl = document.querySelector('#modalOverlay .modal');
+      if (modalEl) draft.modalScroll = modalEl.scrollTop || 0;
       const dateEl = document.getElementById('workoutDate');
       const timeEl = document.getElementById('workoutTime');
       const durEl = document.getElementById('workoutDuration');
@@ -215,8 +247,9 @@ const WorkoutDraft = (() => {
       durationLive: raw.durationLive || null,
       rest: raw.rest || null,
       view: raw.view || 'home',
-      modalOpen: raw.modalOpen !== false,
+      modalOpen: raw.modalOpen === true,
       pickerOpen: !!raw.pickerOpen,
+      modalScroll: raw.modalScroll || 0,
       savedAt: raw.savedAt || raw.updatedAt || raw.createdAt || new Date(now()).toISOString(),
       source: source || raw.source || 'draft',
     };
@@ -249,22 +282,22 @@ const WorkoutDraft = (() => {
     }
     sessionStartedAt = null;
     const store = storage();
-    if (!store) return;
-    try { store.removeItem(STORAGE_KEY); } catch (_) { /* ignore */ }
-    try { store.removeItem(LEGACY_KEY); } catch (_) { /* ignore */ }
+    if (store) {
+      try { store.removeItem(STORAGE_KEY); } catch (_) { /* ignore */ }
+      try { store.removeItem(LEGACY_KEY); } catch (_) { /* ignore */ }
+    }
+    // 초안 키와 진행 중 백업 기록을 함께 지운 뒤에만 이어하기 바를 갱신한다.
+    clearInProgressRecord();
     hideBanner();
     hideConfirm();
+    syncResumeUi();
   }
 
   function clearInProgressRecord(sessionId) {
     if (typeof loadWorkouts !== 'function' || typeof saveWorkouts !== 'function') return;
     try {
       const workouts = loadWorkouts();
-      const next = workouts.filter((w) => {
-        if (!w || !w.inProgress) return true;
-        if (sessionId && w.sessionId && w.sessionId !== sessionId) return true;
-        return false;
-      });
+      const next = workouts.filter((w) => !w || !w.inProgress);
       if (next.length !== workouts.length) saveWorkouts(next);
     } catch (_) { /* ignore */ }
   }
@@ -416,7 +449,7 @@ const WorkoutDraft = (() => {
       const saveBtn = document.getElementById('saveBtn');
       const overlay = document.getElementById('modalOverlay');
       if (title) title.textContent = '운동 기록 추가';
-      if (saveBtn) saveBtn.textContent = '저장하기';
+      if (saveBtn) saveBtn.textContent = isEditDraft({ editingIndex: (typeof editingIndex !== 'undefined') ? editingIndex : null }) ? '수정 완료' : '운동 저장';
       if (overlay) overlay.classList.add('show');
       const dateEl = document.getElementById('workoutDate');
       const timeEl = document.getElementById('workoutTime');
@@ -524,17 +557,17 @@ const WorkoutDraft = (() => {
 
   function openWithDraft(draft, opts) {
     if (!draft) return false;
-    const showToast = !opts || opts.toast !== false;
+    const showToast = !!(opts && opts.toast);
     try {
       if (draft.view && typeof switchView === 'function') {
-        try { switchView(draft.view); } catch (_) { /* ignore */ }
+        try { switchView(draft.view, { keepModal: true }); } catch (_) { /* ignore */ }
       }
       if (typeof editingIndex !== 'undefined') editingIndex = null;
       const title = document.getElementById('modalTitle');
       const saveBtn = document.getElementById('saveBtn');
       const overlay = document.getElementById('modalOverlay');
-      if (title) title.textContent = '운동 기록 추가';
-      if (saveBtn) saveBtn.textContent = '저장하기';
+      if (title) title.textContent = isEditDraft(draft) ? '운동 기록 수정' : '운동 기록 추가';
+      if (saveBtn) saveBtn.textContent = isEditDraft(draft) ? '수정 완료' : '운동 저장';
       if (overlay) overlay.classList.add('show');
       const ok = applyToForm(draft);
       if (typeof populateTemplateSelect === 'function') populateTemplateSelect();
@@ -542,7 +575,16 @@ const WorkoutDraft = (() => {
       if (typeof CardioTracker !== 'undefined' && typeof CardioTracker.togglePresetArea === 'function') {
         CardioTracker.togglePresetArea((draft.type || selectedTypeFromDom()) === 'cardio');
       }
+      if (ok && draft.modalScroll && typeof document !== 'undefined') {
+        const modalEl = document.querySelector('#modalOverlay .modal');
+        if (modalEl) {
+          const top = draft.modalScroll;
+          setTimeout(() => { try { modalEl.scrollTop = top; } catch (_) { /* ignore */ } }, 0);
+        }
+      }
       if (ok && showToast) showRestoreBanner();
+      else hideBanner();
+      syncResumeUi();
       return ok;
     } catch (err) {
       console.warn('[WorkoutDraft] open 실패:', err && err.message ? err.message : err);
@@ -550,13 +592,158 @@ const WorkoutDraft = (() => {
     }
   }
 
+  function ensureResumeStyles() {
+    if (typeof document === 'undefined') return;
+    ensureStyles();
+    const style = document.getElementById(STYLE_ID);
+    if (!style || style.dataset.resume === '1') return;
+    style.dataset.resume = '1';
+    style.textContent += `
+      #${RESUME_BAR_ID}{display:none;position:fixed;left:8px;right:8px;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:110;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:rgba(16,28,24,.96);border:1px solid rgba(184,255,61,.45);box-shadow:0 8px 24px rgba(0,0,0,.35);color:var(--text,#e8f0ea);font-family:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+      #${RESUME_BAR_ID}.show{display:flex}
+      #${RESUME_BAR_ID} .wd-resume-icon{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:rgba(184,255,61,.18);color:#b8ff3d;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+      #${RESUME_BAR_ID} .wd-resume-copy{flex:1;min-width:0}
+      #${RESUME_BAR_ID} .wd-resume-title{display:block;font-size:13px;font-weight:800;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      #${RESUME_BAR_ID} .wd-resume-sub{display:block;font-size:11px;color:var(--muted,#9aa59e);margin-top:2px;font-weight:600}
+      body.light #${RESUME_BAR_ID}{background:rgba(255,255,255,.96);color:#122;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+      body.${BODY_CLASS}{padding-bottom:calc(156px + env(safe-area-inset-bottom,0px)) !important}
+      .nav-item.fab{position:relative}
+      #${FAB_BADGE_ID}{display:none;position:absolute;top:-2px;right:calc(50% - 26px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#b8ff3d;color:#111;font-size:9px;font-weight:800;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--bg,#0a0a0f);z-index:2;pointer-events:none}
+      #${FAB_BADGE_ID}.show{display:flex}
+    `;
+  }
+
+  function stopResumeTick() {
+    if (resumeTickId) {
+      clearInterval(resumeTickId);
+      resumeTickId = null;
+    }
+  }
+
+  function startResumeTick() {
+    stopResumeTick();
+    if (typeof setInterval !== 'function') return;
+    resumeTickId = setInterval(() => {
+      const bar = typeof document !== 'undefined' ? document.getElementById(RESUME_BAR_ID) : null;
+      if (!bar || !bar.classList.contains('show')) {
+        stopResumeTick();
+        return;
+      }
+      const draft = loadAny();
+      const title = bar.querySelector('.wd-resume-title');
+      const sub = bar.querySelector('.wd-resume-sub');
+      if (title) title.textContent = isEditDraft(draft) ? '수정 중인 운동 이어하기' : '기록 중인 운동 이어하기';
+      if (sub) {
+        const n = namedExerciseCount(draft);
+        const start = (draft && (draft.sessionStartedAt || new Date(draft.savedAt || 0).getTime())) || 0;
+        sub.textContent = n + '개 운동 · 경과 ' + formatElapsedClock(start);
+      }
+    }, 1000);
+  }
+
+  function ensureResumeUi() {
+    if (typeof document === 'undefined' || !document.body) return;
+    ensureResumeStyles();
+    let bar = document.getElementById(RESUME_BAR_ID);
+    if (!bar) {
+      bar = document.createElement('button');
+      bar.type = 'button';
+      bar.id = RESUME_BAR_ID;
+      if (typeof bar.setAttribute === 'function') bar.setAttribute('aria-label', '기록 중인 운동 이어하기');
+      bar.innerHTML = '<span class="wd-resume-icon">▶</span><span class="wd-resume-copy"><span class="wd-resume-title"></span><span class="wd-resume-sub"></span></span>';
+      bar.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        resumeNow();
+      });
+      document.body.appendChild(bar);
+    }
+    const fab = document.querySelector('nav .nav-item.fab');
+    if (fab && typeof fab.appendChild === 'function' && !document.getElementById(FAB_BADGE_ID)) {
+      const badge = document.createElement('span');
+      badge.id = FAB_BADGE_ID;
+      badge.textContent = '●';
+      if (typeof badge.setAttribute === 'function') badge.setAttribute('aria-hidden', 'true');
+      fab.appendChild(badge);
+    }
+  }
+
+  function hideResumeUi() {
+    stopResumeTick();
+    if (typeof document === 'undefined') return;
+    const bar = document.getElementById(RESUME_BAR_ID);
+    const badge = document.getElementById(FAB_BADGE_ID);
+    if (bar) bar.classList.remove('show');
+    if (badge) badge.classList.remove('show');
+    if (document.body && document.body.classList && document.body.classList.remove) document.body.classList.remove(BODY_CLASS);
+  }
+
+  function shouldShowResumeBar(draft) {
+    if (!draft || !hasContent(draft) || !isFresh(draft)) return false;
+    if (typeof document !== 'undefined' && isModalOpen()) return false;
+    return true;
+  }
+
+  function syncResumeUi() {
+    if (typeof document === 'undefined') return false;
+    const draft = loadAny();
+    if (!shouldShowResumeBar(draft)) {
+      hideResumeUi();
+      return false;
+    }
+    ensureResumeUi();
+    const bar = document.getElementById(RESUME_BAR_ID);
+    const badge = document.getElementById(FAB_BADGE_ID);
+    const title = bar && bar.querySelector('.wd-resume-title');
+    const sub = bar && bar.querySelector('.wd-resume-sub');
+    const n = namedExerciseCount(draft);
+    const start = draft.sessionStartedAt || new Date(draft.savedAt || 0).getTime() || 0;
+    if (title) title.textContent = isEditDraft(draft) ? '수정 중인 운동 이어하기' : '기록 중인 운동 이어하기';
+    if (sub) sub.textContent = n + '개 운동 · 경과 ' + formatElapsedClock(start);
+    if (bar) {
+      bar.classList.add('show');
+      bar.setAttribute('aria-label', resumeLabel(draft));
+    }
+    if (badge) {
+      badge.classList.add('show');
+      badge.textContent = String(Math.max(1, n));
+    }
+    if (document.body && document.body.classList && document.body.classList.add) document.body.classList.add(BODY_CLASS);
+    startResumeTick();
+    return true;
+  }
+
+  function markModalClosed() {
+    const draft = load();
+    if (draft && hasContent(draft)) {
+      write({ ...draft, modalOpen: false });
+    }
+    syncResumeUi();
+    return true;
+  }
+
+  function resumeNow() {
+    const draft = loadAny();
+    if (!draft || !hasContent(draft)) return false;
+    return openWithDraft(draft, { toast: false });
+  }
+
   function restoreOnLaunch() {
     if (restoreDone) return false;
     restoreDone = true;
     if (typeof document !== 'undefined' && isModalOpen()) return false;
     const draft = loadAny();
-    if (!draft) return false;
-    return openWithDraft(draft, { toast: true });
+    if (!draft) {
+      syncResumeUi();
+      return false;
+    }
+    // 앱이 기록 도중에 강제 종료된 경우에만 모달을 바로 연다.
+    // 사용자가 뒤로가기·배경을 눌러 나간 경우는 하단 이어하기 바만 보여 준다.
+    if (draft.modalOpen === true) {
+      return openWithDraft(draft, { toast: true });
+    }
+    syncResumeUi();
+    return false;
   }
 
   function onHidden() {
@@ -586,6 +773,8 @@ const WorkoutDraft = (() => {
           console.warn('[WorkoutDraft] 복원 실패:', err && err.message ? err.message : err);
         }
       }, 0);
+    } else {
+      setTimeout(() => { try { syncResumeUi(); } catch (_) { /* ignore */ } }, 50);
     }
   }
 
@@ -616,6 +805,15 @@ const WorkoutDraft = (() => {
     hideConfirm,
     hideBanner,
     clearInProgressRecord,
+    markModalClosed,
+    syncResumeUi,
+    resumeNow,
+    resumeLabel,
+    formatElapsedClock,
+    namedExerciseCount,
+    isEditDraft,
+    shouldShowResumeBar,
+    hideResumeUi,
     STORAGE_KEY,
     LEGACY_KEY,
     DEBOUNCE_MS,
@@ -623,6 +821,8 @@ const WorkoutDraft = (() => {
     TOAST_MSG,
     BANNER_ID,
     CONFIRM_ID,
+    RESUME_BAR_ID,
+    FAB_BADGE_ID,
   };
 
   if (typeof window !== 'undefined') window.WorkoutDraft = api;

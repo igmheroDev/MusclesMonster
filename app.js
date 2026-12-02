@@ -1979,7 +1979,15 @@ function checkRecoveryNotifications(recovery) {
 // ============================================================
 // View switching
 // ============================================================
-function switchView(viewName) {
+function switchView(viewName, opts) {
+  // 탭으로 나가도 초안은 유지하고, 모달만 닫아 이어하기 바가 보이게 한다.
+  // 초안 복원·뒤로가기 처리 중에는 모달을 건드리지 않는다.
+  if (!(opts && (opts.fromPopstate || opts.keepModal))) {
+    const overlay = document.getElementById('modalOverlay');
+    if (overlay && overlay.classList.contains('show') && typeof closeModal === 'function') {
+      closeModal();
+    }
+  }
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + viewName).classList.add('active');
 
@@ -2212,7 +2220,9 @@ function saveWorkoutProgress(immediate) {
         } else {
           workouts.push({ ...payload, createdAt: new Date().toISOString() });
         }
-        saveWorkouts(workouts);
+        // 세션이 바뀌며 생긴 다른 진행 중 임시 기록은 제거한다.
+        const kept = workouts.filter((w, i) => !w.inProgress || (w.sessionId && w.sessionId === activeSessionId));
+        saveWorkouts(kept);
       }
 
       showDraftIndicator();
@@ -2298,13 +2308,13 @@ function openModal() {
   editingIndex = null;
   activeSessionId = null;
   document.getElementById('modalTitle').textContent = '운동 기록 추가';
-  document.getElementById('saveBtn').textContent = '저장하기';
+  document.getElementById('saveBtn').textContent = '운동 저장';
   document.getElementById('modalOverlay').classList.add('show');
 
   if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.loadAny === 'function') {
     const draft = WorkoutDraft.loadAny();
     if (draft && WorkoutDraft.hasContent(draft)) {
-      WorkoutDraft.openWithDraft(draft, { toast: true });
+      WorkoutDraft.openWithDraft(draft, { toast: false });
       return;
     }
   } else {
@@ -2348,7 +2358,7 @@ function resumeInProgressModal(w) {
   try {
     editingIndex = null;
     document.getElementById('modalTitle').textContent = '운동 기록 추가';
-    document.getElementById('saveBtn').textContent = '저장하기';
+    document.getElementById('saveBtn').textContent = '운동 저장';
     document.getElementById('modalOverlay').classList.add('show');
     applyWorkoutToForm(w);
     populateTemplateSelect();
@@ -2395,7 +2405,7 @@ function openModalWithPrefillAfterClear({ type, exercises, title }) {
   editingIndex = null;
   activeSessionId = generateSessionId();
   document.getElementById('modalTitle').textContent = title || '운동 기록 추가';
-  document.getElementById('saveBtn').textContent = '저장하기';
+  document.getElementById('saveBtn').textContent = '운동 저장';
   document.getElementById('modalOverlay').classList.add('show');
 
   document.getElementById('workoutDate').value = formatDate(new Date());
@@ -2420,6 +2430,35 @@ function openEditModal(idx) {
   const w = workouts[idx];
   if (!w) return;
 
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.loadAny === 'function') {
+    const draft = WorkoutDraft.loadAny();
+    if (draft && WorkoutDraft.hasContent(draft)) {
+      const sameEdit = (draft.editingIndex === idx) || (draft.sessionId && w.sessionId && draft.sessionId === w.sessionId)
+        || (draft.createdAt && w.createdAt && draft.createdAt === w.createdAt);
+      if (sameEdit) {
+        WorkoutDraft.openWithDraft(draft, { toast: false });
+        return;
+      }
+      if (typeof WorkoutDraft.confirmCancel === 'function') {
+        WorkoutDraft.confirmCancel(() => {
+          clearDraft();
+          if (typeof WorkoutDraft.clearInProgressRecord === 'function') WorkoutDraft.clearInProgressRecord();
+          openEditModalAfterClear(idx);
+        }, () => {
+          if (typeof WorkoutDraft.resumeNow === 'function') WorkoutDraft.resumeNow();
+        });
+        return;
+      }
+    }
+  }
+  openEditModalAfterClear(idx);
+}
+
+function openEditModalAfterClear(idx) {
+  const workouts = loadWorkouts();
+  const w = workouts[idx];
+  if (!w) return;
+
   editingIndex = idx;
   document.getElementById('modalTitle').textContent = '운동 기록 수정';
   document.getElementById('saveBtn').textContent = '수정 완료';
@@ -2434,6 +2473,9 @@ function openEditModal(idx) {
 
   selectType(w.type || 'upper');
   selectFatigue(w.fatigue || 3);
+  if (typeof WorkoutDraft !== 'undefined' && typeof WorkoutDraft.markSessionStart === 'function') {
+    WorkoutDraft.markSessionStart();
+  }
   populateTemplateSelect();
   attachDraftListeners();
 }
@@ -2451,6 +2493,15 @@ function closeModal(opts) {
   if (typeof DurationTimer !== 'undefined') DurationTimer.onModalClose();
   if (typeof RestTimer !== 'undefined') RestTimer.onModalClose();
   document.getElementById('modalOverlay').classList.remove('show');
+  if (typeof WorkoutDraft !== 'undefined') {
+    try {
+      if (!skipFlush && typeof WorkoutDraft.markModalClosed === 'function') {
+        WorkoutDraft.markModalClosed();
+      } else if (typeof WorkoutDraft.syncResumeUi === 'function') {
+        WorkoutDraft.syncResumeUi();
+      }
+    } catch (e) { /* ignore */ }
+  }
   if (typeof AppResume !== 'undefined' && typeof AppResume.snapshotUi === 'function') {
     AppResume.snapshotUi('modal-close');
   }
