@@ -87,7 +87,7 @@ const HypeFx = (() => {
         position: absolute;
         max-width: 78vw;
         white-space: nowrap;
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-weight: 700;
         pointer-events: none;
       }

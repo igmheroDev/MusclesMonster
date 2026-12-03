@@ -164,7 +164,7 @@ const BodyMap3D = (() => {
         font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
         /* Mobile tap target >= 44px (WCAG / Apple HIG) */
         min-width: 44px; min-height: 44px; padding: 10px 14px;
-        cursor: pointer; font-family: 'Space Grotesk', sans-serif;
+        cursor: pointer; font-family: var(--font-sans);
       }
       .bm3-mode-btn.selected { background: ${CORAL}; color: #fff; }
       .bm3-mode-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -199,7 +199,7 @@ const BodyMap3D = (() => {
       .bm3-tip {
         position: absolute; left: 50%; top: 16%; transform: translateX(-50%); z-index: 4;
         pointer-events: none; opacity: 0; transition: opacity 0.18s ease;
-        font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 12.5px; color: #fff;
+        font-family: var(--font-sans); font-weight: 700; font-size: 12.5px; color: #fff;
         background: rgba(16,16,22,0.92); border: 1.5px solid ${CORAL}; border-radius: 999px;
         padding: 5px 12px; box-shadow: 0 0 18px rgba(255,59,92,0.35);
         white-space: nowrap; max-width: 92%;

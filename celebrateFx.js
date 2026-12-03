@@ -90,7 +90,7 @@ const CelebrateFx = (() => {
       }
       .cfx-title {
         margin-top: 10px;
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-size: 24px;
         font-weight: 700;
         letter-spacing: -0.02em;
@@ -142,7 +142,7 @@ const CelebrateFx = (() => {
       .cfx-xp {
         position: absolute;
         z-index: 12005;
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-weight: 700;
         font-size: 15px;
         color: var(--green, #00ff9d);

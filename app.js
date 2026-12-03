@@ -665,7 +665,7 @@ function updateBackupStatus() {
   if (!isFileSystemAccessSupported()) {
     const hint = typeof BackupWriter !== 'undefined'
       ? BackupWriter.getBackupStatusHint()
-      : '이 브라우저 미지원 (수동보내기 이용)';
+      : '이 브라우저 미지원 (수동 내보내기 이용)';
     el.textContent = hint;
     if (linkBtn) linkBtn.style.display = 'none';
     if (manualBtn) manualBtn.style.display = 'none';
@@ -3101,11 +3101,27 @@ function importData(event) {
   reader.readAsText(file);
 }
 
+// "전체 데이터 삭제" 대상: recovr_* 앱 데이터.
+// 백업 파일 연결 정보(recovr_backup*)는 남긴다. 연결을 끊지 않고 기록만 지운다.
+function collectAppDataKeys(store) {
+  const keys = [];
+  if (!store || typeof store.length !== 'number') return keys;
+  for (let i = 0; i < store.length; i++) {
+    const k = store.key(i);
+    if (k && k.startsWith('recovr_') && !k.startsWith('recovr_backup')) keys.push(k);
+  }
+  return keys;
+}
+
 function clearAllData() {
-  if (confirm('모든 운동 기록이 삭제됩니다. 계속하시겠어요?')) {
+  if (confirm('운동 기록, 작성 중 초안, 템플릿, 성장 로그, 미션, 설정 등 앱에 저장된 데이터가 모두 삭제됩니다. 계속하시겠어요?')) {
     if (confirm('정말로 삭제하시겠어요? 이 작업은 되돌릴 수 없어요.')) {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(SETTINGS_KEY);
+      collectAppDataKeys(localStorage).forEach((k) => {
+        try { localStorage.removeItem(k); } catch (_) { /* ignore */ }
+      });
+      if (typeof WorkoutDraft !== 'undefined' && WorkoutDraft.clear) {
+        try { WorkoutDraft.clear(); } catch (_) { /* ignore */ }
+      }
       renderHome(); renderLog(); renderStats();
       alert('삭제되었어요.');
     }
