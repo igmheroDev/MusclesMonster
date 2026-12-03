@@ -71,7 +71,7 @@ function makeEnv(opts) {
   // 5) 파일/등록 정합성
   const html = read('index.html'); const sw = read('sw.js');
   const files = Object.values(makeEnv().L.GROUPS).flat();
-  ok(files.length === 12, '지연 로드 파일 12개');
+  ok(files.length === 13, '지연 로드 파일 13개 (근육 반짝 결과 포함)');
   ok(files.every((f) => fs.existsSync(path.join(__dirname, f))), '지연 로드 파일이 모두 존재');
   ok(files.every((f) => !html.includes(`<script src="${f}"`)), 'index.html에서는 더 이상 즉시 로드하지 않음');
   ok(files.every((f) => sw.includes(`'./${f}'`)), '모두 sw.js 미리받기(ASSETS)에 있음 → 오프라인 가능');

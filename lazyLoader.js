@@ -9,7 +9,7 @@ const LazyScripts = (() => {
   // 같은 그룹 안에서는 적은 순서대로 실행된다. (async=false → 순서 보장)
   const GROUPS = {
     quick: ['prTrendDetail.js', 'listQuickActions.js', 'cardioListQuickActions.js', 'trendChartQuickActions.js'],
-    fx: ['hypeFx.js', 'workoutCelebrateVideo.js', 'workoutCompleteMap.js'],
+    fx: ['hypeFx.js', 'workoutCelebrateVideo.js', 'workoutSparkleFinale.js', 'workoutCompleteMap.js'],
     live: ['bodyMapLive.js'],
     backup: ['backupStorage.js', 'backupWriter.js', 'backupReconnect.js', 'backupOnComplete.js'],
   };

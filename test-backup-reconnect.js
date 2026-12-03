@@ -153,7 +153,7 @@ assert(!banner.classList.contains('visible'), 'banner hidden');
   assert(fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8').includes("'backupReconnect.js'") && !html.includes('<script src="backupReconnect.js"'), 'module is lazy-loaded via lazyLoader (backup group)');
   assert(html.includes('backup-reconnect-banner'), 'index has banner css');
   assert(sw.includes('backupReconnect.js'), 'sw caches module');
-assert(sw.includes('recovr-cache-v112'), 'sw cache v90');
+assert(sw.includes('recovr-cache-v113'), 'sw cache v90');
   console.log(failures === 0 ? 'BackupReconnect tests passed ✓' : failures + ' failed');
   process.exit(failures === 0 ? 0 : 1);
 })().catch((e) => {
