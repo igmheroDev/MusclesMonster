@@ -33,7 +33,7 @@ assert(indexHtml.includes('AppBackStack.init'), 'init after other modules');
 assert(indexHtml.includes('modules:'), 'init receives lexical module registry');
 assert(/appBackStack\.js[\s\S]*ExercisePicker\.init|homeBodyMapDetail\.js[\s\S]*appBackStack\.js/.test(indexHtml), 'loaded with other app scripts');
 assert(swJs.includes('appBackStack.js'), 'SW caches module');
-assert(swJs.includes('recovr-cache-v113'), 'SW cache bump v99');
+assert(swJs.includes('recovr-cache-v114'), 'SW cache bump v99');
 assert(hbmd.includes('ExerciseStimHeatmap.openMuscle'), 'detail list reuses exercise sheet');
 assert(!hbmd.includes('history.pushState'), 'detail does not push its own history');
 

@@ -310,7 +310,7 @@ assert(indexHtml.includes('<script src="cardioTracker.js"></script>'), '의존 �
 const swJs = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
 assert(swJs.includes("'./cardioListQuickActions.js'"), 'sw ASSETS 등록');
 assert(swJs.includes("'/cardioListQuickActions.js'"), 'sw NETWORK_FIRST 등록');
-assert(swJs.includes('recovr-cache-v113'), 'sw cache bump');
+assert(swJs.includes('recovr-cache-v114'), 'sw cache bump');
 
 console.log(`\n=== 최종: ${failures === 0 ? 'ALL PASSED ✓' : failures + ' FAILED ✗'} ===`);
 process.exit(failures === 0 ? 0 : 1);
