@@ -19,7 +19,6 @@ const WorkoutSparkleFinale = (() => {
   const ASSET_VERSION = 'shoujo3';
   const CLOSE_EVENT = 'workout-celebrate:closed';
   const Z_INDEX = 12150; // 영상(12200) 아래, 운동 완료 요약(12100) 위
-  const MAX_ROWS = 12;
 
   const MASK_IDS = ['chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abs', 'obliques', 'quads', 'calves'];
   const DARK_MASKS = { quads: true, calves: true }; // 타이츠(어두운 면) 위
@@ -343,31 +342,72 @@ const WorkoutSparkleFinale = (() => {
     };
   }
 
-  // 결과 화면 문구 (축하 영상 오버레이보다 자세하게)
-  function resultCopy(model) {
+  // 결과 화면 문구: 예전 축하 영상 오버레이(WorkoutCelebrateVideo.overlayCopy)와 같은 글·색·칩을 쓴다.
+  // 거기에 자연스럽게 들어가는 것만 덧붙인다: 칩에 세트 수, 강조 줄 아래 작은 메모(부위 세트·지난 세션 대비).
+  // 운동별 무게×횟수·지난번 대비는 반짝이 진행되는 동안 위 카드에 운동마다 나온다.
+  const TEAL = '#1aa88a';
+  const LIME = '#b8ff3d';
+
+  function celebrateApi() {
+    try {
+      if (typeof WorkoutCelebrateVideo !== 'undefined' && WorkoutCelebrateVideo) return WorkoutCelebrateVideo;
+    } catch (e) { /* ignore */ }
+    return (typeof window !== 'undefined' && window.WorkoutCelebrateVideo) || null;
+  }
+
+  function fallbackCopy(model) {
     const st = model.stats || {};
     const n = Math.max(0, Math.round(num(st.workoutCount)));
-    const headline = n > 0 ? `${n}번째 운동 완료!` : '오늘 운동 완료!';
+    const top = model.mainGroups[0] || model.groups[0] || null;
     const stats = [];
     if (num(st.volume) > 0) stats.push({ key: 'volume', label: '볼륨', value: fmtNum(st.volume), unit: 'kg' });
     if (num(st.sets) > 0) stats.push({ key: 'sets', label: '세트', value: String(Math.round(num(st.sets))), unit: '' });
     if (num(st.durationMin) > 0) stats.push({ key: 'duration', label: '운동 시간', value: String(Math.round(num(st.durationMin))), unit: '분' });
     if (num(st.cardioMinutes) > 0) stats.push({ key: 'cardio', label: '유산소', value: String(Math.round(num(st.cardioMinutes))), unit: '분' });
     if (num(st.calories) > 0) stats.push({ key: 'calories', label: '칼로리', value: fmtNum(st.calories), unit: 'kcal' });
-    const highlights = [];
+    return {
+      kicker: '오늘의 운동',
+      bigText: `${top ? top.label : '운동'} 완료!`,
+      color: TEAL,
+      headline: n > 0 ? `${n}번째 운동을 완료했어요` : '오늘 운동 완료!',
+      headlineLines: n > 0 ? [`${n}번째 운동을`, '완료했어요'] : ['오늘 운동 완료!'],
+      highlight: { text: `${top ? top.label : '운동'} 완료!`, color: TEAL },
+      stats,
+      chips: model.groups.filter((g) => g !== top).slice(0, 11).map((g) => ({ scene: g.id, text: `${g.label} 자극`, color: TEAL })),
+      moreCount: 0,
+    };
+  }
+
+  function resultCopy(model) {
     const pick = model.pick;
-    if (pick && pick.scene !== 'cardio' && pick.pct != null && Number.isFinite(Number(pick.pct))) {
-      highlights.push({ kind: 'up', text: `${pick.label} +${round1(Number(pick.pct)).toFixed(1)}% 성장` });
+    const V = celebrateApi();
+    let base = null;
+    if (V && V.overlayCopy && pick && pick.scene) {
+      try { base = V.overlayCopy({ ...pick, stats: model.stats }); } catch (e) { base = null; }
     }
-    if (model.sessionDelta) highlights.push({ kind: model.sessionDelta.kind, text: model.sessionDelta.text });
-    if (model.improvedCount > 0) highlights.push({ kind: 'up', text: `기록 오른 운동 ${model.improvedCount}개` });
-    const tags = model.groups.map((g) => ({
-      id: g.id,
-      text: g.sets > 0 ? `${g.label} ${g.sets}세트` : `${g.label} 보조 ${g.assistSets}`,
-      assist: g.sets === 0,
-      back: !g.mask,
-    }));
-    return { headline, stats, highlights, tags, rows: model.rows.slice(0, MAX_ROWS), moreRows: Math.max(0, model.rows.length - MAX_ROWS) };
+    if (!base) base = fallbackCopy(model);
+    const byId = {};
+    model.groups.forEach((g) => { byId[g.id] = g; });
+    const chips = (base.chips || []).map((c) => {
+      const g = byId[c.scene];
+      return { scene: c.scene, color: c.color, text: g && g.sets > 0 ? `${c.text} · ${g.sets}세트` : c.text };
+    });
+    const notes = [];
+    const hlGroup = (pick && byId[pick.scene]) || model.mainGroups[0] || null;
+    if (hlGroup && hlGroup.sets > 0) notes.push({ kind: 'plain', text: `${hlGroup.label} ${hlGroup.sets}세트` });
+    if (model.sessionDelta) notes.push({ kind: model.sessionDelta.kind, text: model.sessionDelta.text });
+    if (model.improvedCount > 0) notes.push({ kind: 'up', text: `기록 오른 운동 ${model.improvedCount}개` });
+    return {
+      kicker: base.kicker,
+      headline: base.headline,
+      headlineLines: base.headlineLines,
+      highlight: base.highlight,
+      color: base.color,
+      stats: base.stats,
+      notes,
+      chips,
+      moreCount: base.moreCount || 0,
+    };
   }
 
   // ------------------------------------------------------------
@@ -481,10 +521,8 @@ const WorkoutSparkleFinale = (() => {
       ${R} { position: fixed; inset: 0; z-index: ${Z_INDEX}; overflow: hidden; color: #3a1a4a;
         font-family: var(--font-sans, 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif);
         background: linear-gradient(100deg, #fddada 0%, #ecd3e4 45%, #c9c3e8 100%);
-        opacity: 0; transition: opacity .28s ease; -webkit-tap-highlight-color: transparent;
+        opacity: 1; -webkit-tap-highlight-color: transparent;
         user-select: none; -webkit-user-select: none; touch-action: manipulation; }
-      ${R}.show { opacity: 1; }
-      ${R}.wsf-reduced { transition: none; }
       ${R} .wsf-num { font-variant-numeric: tabular-nums; }
       ${R} * { box-sizing: border-box; }
       ${R} .wsf-stage { position: absolute; right: 0; bottom: 0; overflow: hidden; transform-origin: 70% 60%;
@@ -551,50 +589,58 @@ const WorkoutSparkleFinale = (() => {
       ${R} .wsf-tag.assist { background: rgba(255,255,255,.75); color: #b0477a; box-shadow: inset 0 0 0 1px rgba(224,64,127,.35); }
       ${R} .wsf-tag.back { background: linear-gradient(135deg, #a26bd6, #ff8fb6); }
 
-      ${R} .wsf-sum { position: absolute; z-index: 6; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 12px);
-        padding: 12px 14px; border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,.92), rgba(255,236,246,.86));
-        border: 1.5px solid rgba(255,255,255,.95); box-shadow: 0 8px 24px rgba(224,64,127,.2);
-        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; pointer-events: none; }
-      ${R} .wsf-head { font-size: 24px; font-weight: 900; letter-spacing: -.03em; line-height: 1.1;
-        background: linear-gradient(180deg, #ff4f9c 0%, #ff8a63 75%, #ffb23f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-      ${R} .wsf-hl { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 6px; }
-      ${R} .wsf-hl span { font-size: 12px; font-weight: 800; color: #c2336f; background: rgba(255,111,174,.12); padding: 2px 8px; border-radius: 999px; }
-      ${R} .wsf-hl span.down { color: #7a6a80; background: rgba(120,100,140,.10); }
-      ${R} .wsf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; margin-top: 8px; }
-      ${R} .wsf-stat label { display: flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: #a8618a; white-space: nowrap; }
-      ${R} .wsf-stat b { display: block; font-weight: 700; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; color: #3a1a4a; white-space: nowrap; }
-      ${R} .wsf-stat b u { text-decoration: none; font-size: 11px; color: #b0708f; margin-left: 2px; }
-
-      ${R} .wsf-tagcol { position: absolute; z-index: 5; left: 12px; width: 40%; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; opacity: 0; }
-      ${R} .wsf-tagcol .wsf-tag { font-size: 12px; padding: 4px 10px; }
-
-      ${R} .wsf-sheet { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
-        border-radius: 22px 22px 0 0; background: rgba(255,255,255,.94); box-shadow: 0 -8px 26px rgba(160,40,100,.16);
-        transform: translateY(105%); display: flex; flex-direction: column; }
-      ${R} .wsf-sheet h3 { margin: 0 0 6px; font-size: 13px; font-weight: 800; color: #a8618a; display: flex; justify-content: space-between; }
-      ${R} .wsf-list { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; min-height: 0; flex: 1; }
-      ${R} .wsf-item { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid rgba(224,64,127,.10); }
-      ${R} .wsf-item:first-child { border-top: 0; }
-      ${R} .wsf-item-main { flex: 1; min-width: 0; }
-      ${R} .wsf-item-name { font-size: 14px; font-weight: 800; color: #3a1a4a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      ${R} .wsf-item-sub { font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #7a3a60; margin-top: 1px; }
-      ${R} .wsf-item-m { font-size: 11px; font-weight: 700; color: #b0708f; margin-left: 4px; }
       ${R} .wsf-delta { flex: 0 0 auto; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
       ${R} .wsf-delta.up { color: #fff; background: linear-gradient(135deg, #ff6fae, #ffa65a); }
       ${R} .wsf-delta.new { color: #c2336f; background: rgba(255,111,174,.14); }
       ${R} .wsf-delta.same, ${R} .wsf-delta.down { color: #8a7090; background: rgba(120,100,140,.10); }
-      ${R} .wsf-ok { margin-top: 10px; width: 100%; min-height: 46px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800; color: #fff;
-        background: linear-gradient(135deg, #ff5fa6, #ff9a5c); box-shadow: 0 6px 16px rgba(224,64,127,.28); }
+
+      /* ---- 마지막 결과: 예전 축하 영상 오버레이(#wcvOverlay)와 같은 모양·자리 ---- */
+      ${R} .wsf-fin { position: absolute; inset: 0; z-index: 6; pointer-events: none; visibility: hidden; }
+      ${R}.wsf-final .wsf-fin { visibility: visible; }
+      ${R} .wsf-shade { position: absolute; inset: 0; opacity: 0;
+        background:
+          linear-gradient(90deg, rgba(0,0,0,.78) 0%, rgba(0,0,0,.55) 34%, rgba(0,0,0,.18) 54%, rgba(0,0,0,0) 70%),
+          linear-gradient(180deg, rgba(0,0,0,.4) 0%, rgba(0,0,0,0) 22%),
+          linear-gradient(0deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 32%); }
+      ${R} .wsf-o-panel { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 16px); top: calc(env(safe-area-inset-top, 0px) + 52px);
+        width: min(220px, 56vw); text-align: left; }
+      ${R} .wsf-o-headrow { display: flex; align-items: stretch; gap: 8px; }
+      ${R} .wsf-o-accent { width: 3px; border-radius: 2px; flex-shrink: 0; background: var(--wsf-color, ${TEAL}); box-shadow: 0 0 10px var(--wsf-color, ${TEAL}); }
+      ${R} .wsf-o-headline { font-size: clamp(18px, 5.5vw, 24px); font-weight: 900; color: #fff; line-height: 1.25; letter-spacing: -.02em;
+        text-shadow: 0 2px 12px rgba(0,0,0,.75); word-break: keep-all; }
+      ${R} .wsf-o-highlight { margin-top: 10px; font-size: clamp(16px, 5vw, 22px); font-weight: 900; line-height: 1.15; color: var(--wsf-color, ${TEAL});
+        text-shadow: 0 0 14px var(--wsf-color, ${TEAL}), 0 2px 8px rgba(0,0,0,.7); word-break: keep-all; }
+      ${R} .wsf-o-notes { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; }
+      ${R} .wsf-o-note { font-size: 11px; font-weight: 700; line-height: 1.3; color: rgba(255,255,255,.72); text-shadow: 0 1px 6px rgba(0,0,0,.7); word-break: keep-all; }
+      ${R} .wsf-o-note.up { color: var(--wsf-color, ${TEAL}); }
+      ${R} .wsf-o-stats { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+      ${R} .wsf-o-stat-label { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: rgba(255,255,255,.55); }
+      ${R} .wsf-o-stat-label svg { flex-shrink: 0; opacity: .85; }
+      ${R} .wsf-o-stat-row { display: flex; align-items: baseline; gap: 4px; margin-top: 1px; }
+      ${R} .wsf-o-stat-val { font-size: clamp(18px, 5.2vw, 24px); font-weight: 800; color: #fff; line-height: 1.1; text-shadow: 0 2px 8px rgba(0,0,0,.65); }
+      ${R} .wsf-o-stat-unit { font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7); }
+      ${R} .wsf-o-chips { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 16px); right: calc(env(safe-area-inset-right, 0px) + 16px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: flex; flex-wrap: wrap; gap: 6px; max-width: calc(100% - 32px); align-content: flex-end; }
+      ${R} .wsf-o-chip { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.2;
+        color: var(--wsf-chip, ${TEAL}); background: rgba(0,0,0,.78); border: 1px solid color-mix(in srgb, var(--wsf-chip, ${TEAL}) 80%, #fff 10%);
+        text-shadow: 0 1px 4px rgba(0,0,0,.7); word-break: keep-all; }
+      ${R} .wsf-o-chips--dense .wsf-o-chip { font-size: 10px; padding: 3px 7px; }
+      ${R} .wsf-o-chip-more { color: rgba(255,255,255,.85); border-color: rgba(255,255,255,.35); }
+      ${R} .wsf-fade { opacity: 0; }
+      ${R} .wsf-ok { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+        min-width: 160px; min-height: 48px; padding: 12px 28px; border-radius: 999px; border: 0; background: var(--wsf-color, ${TEAL}); color: #0b0b10;
+        font-size: 16px; font-weight: 800; pointer-events: none; opacity: 0; }
       ${R} .wsf-skip { position: absolute; z-index: 8; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
         min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; font-size: 13px; font-weight: 700; color: #7a3a60;
         background: rgba(255,255,255,.72); }
       ${R}.wsf-final .wsf-skip { display: none; }
+      ${R}.wsf-final .wsf-ok { pointer-events: auto; }
 
       ${R}.wsf-lite .wsf-mg .bloom, ${R}.wsf-lite .wsf-mg .rim, ${R}.wsf-lite .wsf-glint, ${R}.wsf-lite .wsf-mg .tint { mix-blend-mode: normal; }
       ${R}.wsf-lite .wsf-mg .bloom { opacity: calc(var(--lv) * .22 + var(--sw) * .16); }
       ${R}.wsf-lite .wsf-mg .tint { display: none; }
       ${R}.wsf-lite .wsf-spk { filter: none; }
-      ${R}.wsf-lite .wsf-card, ${R}.wsf-lite .wsf-live, ${R}.wsf-lite .wsf-sum { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,246,250,.95); }
+      ${R}.wsf-lite .wsf-card, ${R}.wsf-lite .wsf-live { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,246,250,.95); }
       ${R}.wsf-lite .wsf-pop { text-shadow: 0 2px 0 rgba(160,30,90,.5); }
       ${R}.wsf-lite .wsf-fx > .wsf-thin { display: none; }
       ${R}.wsf-noart .wsf-stage { display: none; }
@@ -615,19 +661,24 @@ const WorkoutSparkleFinale = (() => {
     overlay.id = OVERLAY_ID;
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
-    overlay.setAttribute('aria-label', `${copy.headline} 오늘의 운동 결과`);
+    overlay.setAttribute('aria-label', `${copy.headline} ${copy.highlight.text}`);
     const masks = [];
     model.groups.forEach((g) => { if (g.mask && masks.indexOf(g.mask) < 0) masks.push(g.mask); });
-    const statsHtml = copy.stats.map((s) => `
-      <div class="wsf-stat"><label>${ICONS[s.key] || ''}${escapeHtml(s.label)}</label><b>${escapeHtml(s.value)}${s.unit ? `<u>${escapeHtml(s.unit)}</u>` : ''}</b></div>`).join('');
-    const hlHtml = copy.highlights.map((h) => `<span class="${h.kind === 'down' ? 'down' : ''}">${h.kind === 'up' ? '▲ ' : ''}${escapeHtml(h.text)}</span>`).join('');
-    const tagHtml = (cls) => copy.tags.map((t) => `<span class="wsf-tag${t.assist ? ' assist' : ''}${t.back ? ' back' : ''} ${cls}" data-g="${escapeHtml(t.id)}">${escapeHtml(t.text)}</span>`).join('');
-    const rowsHtml = copy.rows.map((r) => {
-      const m = r.primary.map((g) => GROUPS[g].label).join('·');
-      return `<div class="wsf-item"><div class="wsf-item-main">
-        <div class="wsf-item-name">${escapeHtml(r.name)}${m ? `<span class="wsf-item-m">${escapeHtml(m)}</span>` : ''}</div>
-        <div class="wsf-item-sub">${escapeHtml(r.summary)}</div></div>${deltaHtml(r.delta)}</div>`;
-    }).join('') + (copy.moreRows ? `<div class="wsf-item"><div class="wsf-item-sub">외 ${copy.moreRows}개 운동</div></div>` : '');
+    const delay0 = 120;
+    const fadeAttr = (i) => `class="wsf-fade" data-delay="${delay0 + i * 50}"`;
+    const statsHtml = copy.stats.map((st, i) => `
+        <div ${fadeAttr(i + 2)}>
+          <div class="wsf-o-stat-label">${ICONS[st.key] || ''}<span>${escapeHtml(st.label)}</span></div>
+          <div class="wsf-o-stat-row"><span class="wsf-o-stat-val">${escapeHtml(st.value)}</span>${st.unit ? `<span class="wsf-o-stat-unit">${escapeHtml(st.unit)}</span>` : ''}</div>
+        </div>`).join('');
+    const notesHtml = copy.notes.map((n) => `<div class="wsf-o-note ${n.kind === 'up' ? 'up' : ''}">${n.kind === 'up' ? '▲ ' : ''}${escapeHtml(n.text)}</div>`).join('');
+    const chipStart = delay0 + (copy.stats.length + 2) * 50 + 40;
+    const chipsHtml = copy.chips.map((c, i) =>
+      `<span class="wsf-o-chip wsf-fade" data-delay="${chipStart + i * 35}" style="--wsf-chip:${escapeHtml(c.color)}">${escapeHtml(c.text)}</span>`).join('')
+      + (copy.moreCount > 0 ? `<span class="wsf-o-chip wsf-o-chip-more wsf-fade" data-delay="${chipStart + copy.chips.length * 35}">+${copy.moreCount}</span>` : '');
+    const dense = (copy.chips.length + (copy.moreCount > 0 ? 1 : 0)) >= 7 ? ' wsf-o-chips--dense' : '';
+    overlay.style.setProperty('--wsf-color', copy.color);
+    const tagHtml = (cls) => model.groups.map((g) => `<span class="wsf-tag${g.sets === 0 ? ' assist' : ''}${g.mask ? '' : ' back'} ${cls}" data-g="${escapeHtml(g.id)}">${escapeHtml(g.sets > 0 ? `${g.label} +${g.sets}` : `${g.label} 보조 ${g.assistSets}`)}</span>`).join('');
     overlay.innerHTML = `
       <div class="wsf-stage">
         <img class="wsf-art" alt="" draggable="false" src="${assetUrl('art.jpg')}">
@@ -646,15 +697,15 @@ const WorkoutSparkleFinale = (() => {
         <label>세트</label><b><span class="wsf-sets">0</span><u>/ ${model.totalSets}</u></b>
         <div class="wsf-tags">${tagHtml('wsf-livetag')}</div>
       </div>
-      <div class="wsf-sum">
-        <div class="wsf-head">${escapeHtml(copy.headline)}</div>
-        ${hlHtml ? `<div class="wsf-hl">${hlHtml}</div>` : ''}
-        ${statsHtml ? `<div class="wsf-stats">${statsHtml}</div>` : ''}
-      </div>
-      <div class="wsf-tagcol">${tagHtml('')}</div>
-      <div class="wsf-sheet" role="region" aria-label="운동별 기록">
-        <h3><span>운동별 기록</span><span>${model.rows.length}개 · ${model.totalSets}세트</span></h3>
-        <div class="wsf-list">${rowsHtml}</div>
+      <div class="wsf-fin">
+        <div class="wsf-shade"></div>
+        <div class="wsf-o-panel">
+          <div class="wsf-o-headrow wsf-fade" data-delay="0"><div class="wsf-o-accent"></div><div class="wsf-o-headline">${copy.headlineLines.map((l) => escapeHtml(l)).join('<br>')}</div></div>
+          <div class="wsf-o-highlight wsf-fade" data-delay="80">${escapeHtml(copy.highlight.text)}</div>
+          ${notesHtml ? `<div class="wsf-o-notes wsf-fade" data-delay="110">${notesHtml}</div>` : ''}
+          ${statsHtml ? `<div class="wsf-o-stats">${statsHtml}</div>` : ''}
+        </div>
+        ${chipsHtml ? `<div class="wsf-o-chips${dense}">${chipsHtml}</div>` : ''}
         <button type="button" class="wsf-ok" data-wsf-close>확인</button>
       </div>
       <button type="button" class="wsf-skip" data-wsf-skip>건너뛰기</button>`;
@@ -686,8 +737,6 @@ const WorkoutSparkleFinale = (() => {
     st.stageTop = top;
     // 진행 중 왼쪽 패널: 가슴 높이쯤, 팔꿈치 아래
     st.live.style.top = `${Math.round(Math.max(top + h * 0.34, 150))}px`;
-    // 결과: 부위 태그는 요약 카드 아래·몸 왼쪽, 시트 위
-    st.sheet.style.maxHeight = `${Math.round(vh * 0.42)}px`;
   }
 
   function buildEvents(st) {
@@ -936,40 +985,22 @@ const WorkoutSparkleFinale = (() => {
         e.upd(e.el, p);
       } else if (e.on) { e.el.style.visibility = 'hidden'; e.on = false; }
     });
-    // 결과
-    const d = eoBack((t - tl.FIN - 0.05) / 0.55);
-    st.sum.style.opacity = String(smooth((t - tl.FIN) / 0.3));
-    st.sum.style.transform = `translateY(${8 * (1 - d)}px) scale(${0.96 + 0.04 * d})`;
-    st.sum.style.pointerEvents = fin > 0.5 ? 'auto' : 'none';
-    const tc = smooth((t - tl.FIN - 0.25) / 0.4);
-    st.tagcol.style.opacity = String(tc);
-    st.tagcol.style.transform = `translateX(${-14 * (1 - tc)}px)`;
-    const sh = eo3((t - tl.FIN - 0.35) / 0.5);
-    st.sheet.style.transform = `translateY(${(1 - sh) * 105}%)`;
+    // 결과 (예전 오버레이처럼: 왼쪽이 어두워지고 글이 하나씩 떠오름)
+    st.shade.style.opacity = String(smooth((t - tl.FIN) / 0.5));
+    st.fades.forEach((f) => {
+      const k = smooth((t - tl.FIN - 0.1 - f.delay / 1000) / 0.4);
+      f.el.style.opacity = String(k);
+      f.el.style.transform = `translateY(${8 * (1 - k)}px)`;
+    });
+    st.okBtn.style.opacity = String(smooth((t - tl.FIN - 0.5) / 0.3));
     if (fin > 0.5 && !st.finalShown) {
       st.finalShown = true;
       st.overlay.classList.add('wsf-final');
-      positionTagCol(st);
     }
     // 마지막 은은한 반짝 1번
     const g = (t - tl.GLINT) / 0.75;
     st.glint.style.opacity = String(g > 0 && g < 1 ? Math.sin(Math.PI * g) * 0.75 : 0);
     st.glint.style.transform = `translateX(${-100 + 200 * smooth(g)}%)`;
-  }
-
-  // 부위 태그: 요약 카드 아래 ~ 시트 위, 몸 왼쪽. 공간이 부족하면 가로로 줄 바꿈
-  function positionTagCol(st) {
-    const sumR = st.sum.getBoundingClientRect();
-    const sheetH = st.sheet.offsetHeight || 0;
-    const top = Math.max(sumR.bottom + 10, st.stageTop + st.SH * 0.36);
-    st.tagcol.style.top = `${Math.round(top)}px`;
-    const room = (st.vh - sheetH) - top - 8;
-    st.tagcol.style.maxHeight = `${Math.max(40, Math.round(room))}px`;
-    if (st.tagcol.scrollHeight > room) {
-      st.tagcol.style.flexDirection = 'row';
-      st.tagcol.style.flexWrap = 'wrap';
-      st.tagcol.style.width = '46%';
-    }
   }
 
   function stopLoop(st) {
@@ -1001,9 +1032,9 @@ const WorkoutSparkleFinale = (() => {
   }
 
   function skipToFinal(st) {
-    if (!st || st.t >= st.tl.FIN + 0.9) return false;
-    // 결과 직전으로 점프 → 결과가 바로 열린다 (스파클 터지는 구간은 생략)
-    st.offset = st.tl.FIN + 0.9;
+    if (!st || st.t >= st.tl.FIN) return false;
+    // 결과 시작 시점으로 점프 → 왼쪽 글이 곧바로 떠오른다 (스파클이 터지는 구간은 생략)
+    st.offset = st.tl.FIN;
     st.start = 0;
     st.lastNow = 0;
     if (!st.raf) loop(st);
@@ -1060,29 +1091,29 @@ const WorkoutSparkleFinale = (() => {
       dots: q('.wsf-dots'), cardW: q('.wsf-setw'), dotEls: [],
       live: q('.wsf-live'), volEl: q('.wsf-vol'), setsEl: q('.wsf-sets'), bar: q('.wsf-bar i'),
       liveTags: Array.prototype.slice.call(overlay.querySelectorAll('.wsf-livetag')),
-      sum: q('.wsf-sum'), tagcol: q('.wsf-tagcol'), sheet: q('.wsf-sheet'),
+      shade: q('.wsf-shade'), okBtn: q('.wsf-ok'),
+      fades: Array.prototype.slice.call(overlay.querySelectorAll('.wsf-fade')).map((el) => ({ el, delay: Number(el.getAttribute('data-delay')) || 0 })),
       maskEls: Array.prototype.slice.call(overlay.querySelectorAll('.wsf-mg')).map((el) => ({ mask: el.getAttribute('data-mask'), el })),
       evs: [], timers: [], raf: 0, start: 0, offset: 0, lastNow: 0, frames: 0, frameMs: 0,
-      t: 0, cardIdx: -1, finalShown: false, groupEnd: {},
+      t: 0, cardIdx: -1, finalShown: false, groupEnd: {}, guardUntil: 0,
     };
     st.tl.steps.forEach((s) => {
       s.row.primary.concat(s.row.assist).forEach((g) => { st.groupEnd[g] = s.tEnd; });
     });
     st.onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); hide(); } };
-    st.onResize = () => { layout(st); if (st.finalShown) positionTagCol(st); if (!st.raf) render(st, st.t); };
+    st.onResize = () => { layout(st); if (!st.raf) render(st, st.t); };
+    // 예전 오버레이처럼: 반짝 중 탭 → 결과로 건너뛰기, 결과에서 아무 데나 탭(또는 확인) → 닫기
     overlay.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (Date.now() < st.guardUntil) return; // 건너뛰기 직후 더블탭으로 바로 닫히지 않게
       const t = e.target;
-      if (t && t.closest && t.closest('[data-wsf-close]')) { hide(); return; }
-      if (t && t.closest && (t.closest('.wsf-list'))) return; // 목록 스크롤·탭은 닫지 않음
-      if (!skipToFinal(st)) {
-        if (!(t && t.closest && t.closest('.wsf-sheet, .wsf-sum'))) hide();
-      }
+      const wantsClose = t && t.closest && t.closest('[data-wsf-close]');
+      if (st.finalShown || wantsClose) { hide(); return; }
+      if (skipToFinal(st)) { st.guardUntil = Date.now() + 450; return; }
+      hide();
     });
     // 결과 아래에 있는 운동 완료 요약으로 터치가 새지 않게
-    overlay.addEventListener('touchmove', (e) => {
-      if (!(e.target && e.target.closest && e.target.closest('.wsf-list'))) e.preventDefault();
-    }, { passive: false });
+    overlay.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
     document.addEventListener('keydown', st.onKey, true);
     window.addEventListener('resize', st.onResize);
     document.body.appendChild(overlay);
@@ -1095,7 +1126,6 @@ const WorkoutSparkleFinale = (() => {
     if (lite) overlay.classList.add('wsf-lite');
 
     api.__state = st;
-    window.requestAnimationFrame(() => { if (active === st) overlay.classList.add('show'); });
     if (reduced) {
       // 움직임 줄이기: 결과(근육은 은은히 켜진 상태)만, 파티클·반짝 없음
       st.fx.style.display = 'none';

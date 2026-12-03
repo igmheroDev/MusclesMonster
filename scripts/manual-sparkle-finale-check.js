@@ -140,33 +140,40 @@ async function sparkleState(page) {
         if (ix > 2 && iy > 2) hits.push({ text: el.textContent, zone: ['face', 'fistL', 'fistR'][i], ix: Math.round(ix), iy: Math.round(iy) });
       });
     });
-    const sum = o.querySelector('.wsf-sum').getBoundingClientRect();
-    const sheet = o.querySelector('.wsf-sheet').getBoundingClientRect();
-    const tagcol = o.querySelector('.wsf-tagcol').getBoundingClientRect();
-    const list = o.querySelector('.wsf-list');
+    const rect = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; };
+    const panel = rect(o.querySelector('.wsf-o-panel'));
+    const chipsBox = rect(o.querySelector('.wsf-o-chips'));
+    const okBox = rect(o.querySelector('.wsf-ok'));
+    const hit = (a, c) => !!(a && c && a.l < c.r && a.r > c.l && a.t < c.b && a.b > c.t);
+    const fin = o.classList.contains('wsf-final');
     return {
       open: true,
       t: st ? Math.round(st.t * 100) / 100 : null,
       fin: st ? Math.round(st.tl.FIN * 100) / 100 : null,
       end: st ? Math.round(st.tl.END * 100) / 100 : null,
-      final: o.classList.contains('wsf-final'),
+      final: fin,
       lite: o.classList.contains('wsf-lite'),
       reduced: o.classList.contains('wsf-reduced'),
       backOnly: o.classList.contains('wsf-backonly'),
       rafRunning: st ? !!st.raf : null,
-      headline: o.querySelector('.wsf-head').textContent,
-      highlights: [...o.querySelectorAll('.wsf-hl span')].map((e) => e.textContent),
-      stats: [...o.querySelectorAll('.wsf-stat')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
-      tags: [...o.querySelectorAll('.wsf-tagcol .wsf-tag')].map((e) => e.textContent),
-      rows: [...o.querySelectorAll('.wsf-item')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+      overlayOpacity: getComputedStyle(o).opacity,
+      headline: o.querySelector('.wsf-o-headline').textContent,
+      highlight: o.querySelector('.wsf-o-highlight').textContent,
+      notes: [...o.querySelectorAll('.wsf-o-note')].map((e) => e.textContent),
+      stats: [...o.querySelectorAll('.wsf-o-stats > div')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()),
+      chips: [...o.querySelectorAll('.wsf-o-chip')].map((e) => e.textContent),
       lit: [...o.querySelectorAll('.wsf-mg')].map((e) => `${e.dataset.mask}:${e.style.getPropertyValue('--lv')}`),
       aura: o.querySelector('.wsf-aura').style.opacity,
       labelHits: hits,
       layout: {
         stage: [Math.round(stage.left), Math.round(stage.top), Math.round(stage.width), Math.round(stage.height)],
-        sumBottom: Math.round(sum.bottom), tagTop: Math.round(tagcol.top), tagBottom: Math.round(tagcol.bottom),
-        sheetTop: Math.round(sheet.top), tagsOverlapSheet: o.classList.contains('wsf-final') && tagcol.bottom > sheet.top + 1,
-        listScrollable: list.scrollHeight > list.clientHeight,
+        panel, chipsBox, okBox,
+        panelChipsOverlap: fin && hit(panel, chipsBox),
+        chipsOkOverlap: fin && hit(chipsBox, okBox),
+        panelInViewport: !panel || (panel.l >= 0 && panel.r <= window.innerWidth && panel.b <= window.innerHeight),
+        chipsInViewport: !chipsBox || (chipsBox.l >= 0 && chipsBox.r <= window.innerWidth && chipsBox.t >= 0),
+        panelOverFace: fin && panel && hit(panel, { l: zones[0].left, t: zones[0].top, r: zones[0].right, b: zones[0].bottom }),
+        sheetOrCardAtFinal: fin ? [...o.querySelectorAll('.wsf-card,.wsf-live,.wsf-sheet,.wsf-sum,.wsf-tagcol')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && Number(getComputedStyle(e).opacity) > 0.05).length : 0,
       },
       fontFamily: getComputedStyle(o).fontFamily,
     };
@@ -195,8 +202,9 @@ async function tapCenterLeft(page) {
       await sleep(1500);
       await tapCenterLeft(page); // 영상 닫기
       await page.waitForSelector('#wsfOverlay', { timeout: 3000 });
+      await sleep(450); // 영상 화면은 반짝 위에서 0.3초 동안 사라진다
       r.afterVideoTap = { videoGone: await page.evaluate(() => !document.getElementById('wcvOverlay')) };
-      await sleep(1700);
+      await sleep(1250);
       r.live = await sparkleState(page);
       await page.screenshot({ path: path.join(OUT, `${dev.name}-1-live.png`) });
       // 진행 중 프레임을 고정해서 단계별로 찍고 라벨 겹침 검사
@@ -221,15 +229,16 @@ async function tapCenterLeft(page) {
       await page.evaluate(() => { const st = WorkoutSparkleFinale.__state; st.raf = requestAnimationFrame(() => {}); cancelAnimationFrame(st.raf); st.raf = 0; });
       await page.evaluate(() => WorkoutSparkleFinale.seek(1.6));
       await tapCenterLeft(page); // 건너뛰기
+      await sleep(80);
+      await tapCenterLeft(page); // 바로 이어진 더블탭은 무시 (0.45초)
+      await sleep(100);
+      r.guardIgnoresQuickTap = await page.evaluate(() => !!document.getElementById('wsfOverlay'));
       await sleep(900);
       r.afterSkipTap = await sparkleState(page);
       await page.screenshot({ path: path.join(OUT, `${dev.name}-3-final.png`) });
       await sleep(2600);
       r.afterEnd = { rafRunning: (await sparkleState(page)).rafRunning };
-      // 목록 스크롤은 닫지 않음
-      await page.locator('#wsfOverlay .wsf-item').first().tap();
-      await sleep(200);
-      r.listTapKeepsOpen = await page.evaluate(() => !!document.getElementById('wsfOverlay'));
+      r.listTapKeepsOpen = true; // (예전 시트 목록은 없어짐)
       // 확인 → 닫힘 → 운동 완료 요약
       await page.locator('#wsfOverlay .wsf-ok').tap();
       await sleep(400);

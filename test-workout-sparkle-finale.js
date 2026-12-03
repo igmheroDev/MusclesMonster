@@ -96,34 +96,52 @@ test('세션 볼륨 비교 (같은 운동이 있던 최근 세션)', () => {
   assert.ok(first.rows.every((r) => r.delta.kind === 'new'));
 });
 
-test('결과 문구: 영상 오버레이 이상(통계 + 부위 세트 + 운동 줄 + 비교)', () => {
+test('결과 문구: 예전 축하 영상 오버레이와 같은 글·색·통계 + 자연스러운 덧붙임', () => {
+  global.WorkoutCelebrateVideo = V; // 앱에서는 같은 fx 묶음으로 함께 로드된다
   const stats = { volume: 5400, sets: 12, durationMin: 55, cardioMinutes: 10, calories: 320, workoutCount: 37 };
-  const pick = { scene: 'chest', label: '가슴', pct: 1.84, stats };
+  const pick = { scene: 'chest', label: '가슴', pct: 1.84, stats, items: [
+    { scene: 'chest', label: '가슴', pct: 1.84 }, { scene: 'triceps', label: '삼두', pct: 0.7 }, { scene: 'abs', label: '복근', pct: null }] };
   const m = F.buildSession(today, all, { stimFn, stats, pick });
   const c = F.resultCopy(m);
-  const video = V.overlayCopy({ ...pick, items: [] });
-  assert.strictEqual(c.headline, '37번째 운동 완료!');
-  assert.ok(c.stats.length >= video.stats.length);
-  video.stats.forEach((s) => assert.ok(c.stats.some((x) => x.key === s.key && x.value === s.value), s.key));
-  assert.ok(c.highlights.some((h) => h.text === '가슴 +1.8% 성장'));
-  assert.ok(c.highlights.some((h) => /지난 세션보다 볼륨 \+\d+%/.test(h.text)));
-  assert.deepStrictEqual(c.tags.filter((t) => !t.assist).map((t) => t.text), ['가슴 4세트', '삼두 3세트', '어깨 3세트', '복근 2세트']);
-  assert.strictEqual(c.rows[0].summary, '60kg × 8–10회 · 4세트');
+  const video = V.overlayCopy(pick);
+  assert.deepStrictEqual(c.headlineLines, ['37번째 운동을', '완료했어요']);
+  assert.deepStrictEqual(c.headlineLines, video.headlineLines);
+  assert.deepStrictEqual(c.highlight, video.highlight);
+  assert.strictEqual(c.color, video.color);
+  assert.deepStrictEqual(c.stats, video.stats);
+  // 칩: 예전과 같은 목록·색, 세트 수만 덧붙임
+  assert.deepStrictEqual(c.chips.map((x) => x.scene), video.chips.map((x) => x.scene));
+  assert.deepStrictEqual(c.chips.map((x) => x.color), video.chips.map((x) => x.color));
+  assert.strictEqual(c.chips[0].text, `${video.chips[0].text} · 3세트`);
+  assert.strictEqual(c.chips[1].text, `${video.chips[1].text} · 2세트`);
+  // 강조 줄 아래 작은 메모: 부위 세트 / 지난 세션 대비 / 기록 오른 운동
+  assert.strictEqual(c.notes[0].text, '가슴 4세트');
+  assert.ok(c.notes.some((n) => /지난 세션보다 볼륨 \+\d+%/.test(n.text) && n.kind === 'up'));
+  assert.ok(c.notes.some((n) => n.text === '기록 오른 운동 2개'));
+  // 위/아래로 나뉜 예전 결과 레이아웃(요약 카드·태그 열·시트)은 더 이상 없다
+  ['highlights', 'tags', 'rows'].forEach((k) => assert.strictEqual(c[k], undefined, k));
 });
 
-test('뒤쪽 부위만 한 날 → backOnly (오라 + 태그)', () => {
+test('pick 없이도(디버그 호출) 같은 모양의 문구가 나온다', () => {
+  const m = F.buildSession(today, all, { stimFn });
+  const c = F.resultCopy(m);
+  assert.ok(Array.isArray(c.headlineLines) && c.headlineLines.length >= 1);
+  assert.ok(c.highlight.text && c.highlight.color);
+  assert.ok(c.stats.length >= 2);
+});
+
+test('뒤쪽 부위만 한 날 → backOnly (오라 + 칩)', () => {
   const back = { date: '2026-12-03', createdAt: '2026-12-03T10:00:00Z', exercises: [ex('랫 풀다운', [[50, 10], [50, 10]]), ex('루마니안 데드리프트', [[80, 8], [80, 8], [80, 8]])] };
   const m = F.buildSession(back, [back], { stimFn });
-  // 이두(보조)는 앞모습에 있으므로 보조만 있는 앞 부위는 계산에서 빼고 본다
   const main = m.groups.filter((g) => g.sets > 0);
   assert.ok(main.every((g) => g.mask === null));
   assert.strictEqual(m.backOnly, true, '보조(이두)만 앞에 있어도 backOnly');
   const pure = { date: '2026-12-03', exercises: [ex('루마니안 데드리프트', [[80, 8]])] };
   const m2 = F.buildSession(pure, [pure], { stimFn });
   assert.strictEqual(m2.backOnly, true);
-  const tags = F.resultCopy(m2).tags;
-  assert.ok(tags.some((t) => t.text === '햄스트링 1세트' && t.back));
-  assert.ok(tags.some((t) => t.text === '둔근 1세트' && t.back));
+  const c = F.resultCopy(m2);
+  assert.strictEqual(c.highlight.text, '햄스트링 완료!');
+  assert.ok(c.chips.some((x) => x.text === '둔근 자극 · 1세트'));
 });
 
 test('내전근은 대퇴 마스크로 켜고 라벨은 내전근', () => {
@@ -202,6 +220,23 @@ test('축하 영상 hide 이벤트: 저장으로 뜬 영상만, replace 제외',
   assert.ok(src.includes("show(pick, { source: found })"));
   assert.ok(src.includes("hide('replace')"));
   assert.ok(src.includes("hide('tap')") && src.includes("hide('ended')") && src.includes("hide('escape')"));
+});
+
+test('홈 화면이 비치지 않게: 영상 화면은 처음부터 불투명, 반짝 화면도 페이드 인 없음, 이어 붙이기', () => {
+  const v = fs.readFileSync(path.join(__dirname, 'workoutCelebrateVideo.js'), 'utf8');
+  const f = fs.readFileSync(path.join(__dirname, 'workoutSparkleFinale.js'), 'utf8');
+  const vOverlayCss = v.slice(v.indexOf('#${OVERLAY_ID} {'), v.indexOf('#${OVERLAY_ID} .wcv-media'));
+  assert.ok(/opacity:\s*1;/.test(vOverlayCss) && !/transition:\s*opacity/.test(vOverlayCss), '영상 화면 페이드 인 없음');
+  assert.ok(/background:\s*#000/.test(vOverlayCss));
+  const fOverlayCss = f.slice(f.indexOf('${R} { position: fixed;'), f.indexOf('${R} * {'));
+  assert.ok(/opacity:\s*1;/.test(fOverlayCss) && !/transition:\s*opacity/.test(fOverlayCss) && /background:\s*linear-gradient/.test(fOverlayCss), '반짝 화면 불투명');
+  assert.ok(!/classList\.add\('show'\)/.test(f), '반짝 화면은 show 클래스로 켜지 않는다');
+  // 이벤트는 영상 화면을 걷어내기 전에 보내고, 반짝이 열렸으면 영상은 그 위에서 사라지게 한다
+  const hide = v.slice(v.indexOf('function hide(reason)'), v.indexOf('function burstConfetti'));
+  assert.ok(hide.indexOf('dispatchEvent') > -1 && hide.indexOf('dispatchEvent') < hide.indexOf('removeChild'));
+  assert.ok(/WorkoutSparkleFinale\.isOpen/.test(hide) && /HANDOFF_FADE_MS/.test(hide));
+  // 저장 클릭 직후(같은 클릭 안)에 바로 뜬다
+  assert.ok(/new MutationObserver/.test(v) && /armImmediateShow\(\);/.test(v));
 });
 
 if (failed) { console.error(`\n${failed} failed`); process.exit(1); }

@@ -29,6 +29,8 @@ const WorkoutCelebrateVideo = (() => {
   const SAVE_DELAY_MS = 120;
   const RECENT_SAVE_MS = 15000;
   const CHIP_CAP = 12;
+  const CLOSE_EVENT = 'workout-celebrate:closed';
+  const HANDOFF_FADE_MS = 300;
 
   // 장면(영상) → 부위 키 (bodyMap3d KO_LABELS 키 + app.js MUSCLE_ORDER 키)
   // 고유 근육 15개 + 유산소. 어깨 세부(전/측/후면)와 core/abs는 같은 장면으로 묶는다.
@@ -477,12 +479,12 @@ const WorkoutCelebrateVideo = (() => {
         position: fixed; inset: 0; z-index: 12200;
         background: #000;
         display: flex; align-items: center; justify-content: center;
-        opacity: 0; transition: opacity .25s ease;
+        /* 처음부터 불투명: 페이드 인 중에 홈 화면이 비치지 않게 한다 */
+        opacity: 1;
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         overscroll-behavior: contain;
       }
-      #${OVERLAY_ID}.show { opacity: 1; }
       #${OVERLAY_ID} .wcv-media {
         position: absolute; inset: 0; width: 100%; height: 100%;
         object-fit: cover; background: #000;
@@ -606,7 +608,7 @@ const WorkoutCelebrateVideo = (() => {
         transition: none; opacity: 1; transform: none;
       }
       @media (prefers-reduced-motion: reduce) {
-        #${OVERLAY_ID}, #${OVERLAY_ID} .wcv-text, #${OVERLAY_ID} .wcv-fade { transition: none; }
+        #${OVERLAY_ID} .wcv-text, #${OVERLAY_ID} .wcv-fade { transition: none; }
         #${OVERLAY_ID} .wcv-confetti-piece { animation: none; display: none; }
       }
     `;
@@ -619,28 +621,46 @@ const WorkoutCelebrateVideo = (() => {
     active.timers = [];
   }
 
-  const CLOSE_EVENT = 'workout-celebrate:closed';
+
+  function stopVideo(video) {
+    if (!video) return;
+    try { video.pause(); } catch (e) { /* ignore */ }
+    video.removeAttribute('src');
+    try { video.load(); } catch (e) { /* ignore */ }
+  }
 
   // reason: 'tap' | 'escape' | 'ended' | 'replace' | 'api'
+  // 이어서 근육 반짝 화면이 뜨는 경우: 반짝 화면을 먼저 깔고(아래층, 불투명), 영상 화면은 그 위에서
+  // 잠깐 사라지게 한다 → 두 화면 사이에 홈 화면이 한 프레임도 비치지 않는다.
   function hide(reason) {
     if (!active) return false;
     const { overlay, video, onKey, pick, source } = active;
     clearTimers();
     document.removeEventListener('keydown', onKey, true);
-    if (video) {
-      try { video.pause(); } catch (e) { /* ignore */ }
-      video.removeAttribute('src');
-      try { video.load(); } catch (e) { /* ignore */ }
-    }
-    if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     active = null;
     const why = typeof reason === 'string' ? reason : 'api';
+    let handoff = false;
     if (source && source.workout && why !== 'replace') {
       try {
         document.dispatchEvent(new CustomEvent(CLOSE_EVENT, {
           detail: { pick, workout: source.workout, workouts: source.workouts, reason: why },
         }));
       } catch (e) { /* ignore */ }
+      try {
+        handoff = typeof WorkoutSparkleFinale !== 'undefined' && !!WorkoutSparkleFinale.isOpen && WorkoutSparkleFinale.isOpen();
+      } catch (e) { handoff = false; }
+    }
+    const cleanup = () => {
+      stopVideo(video);
+      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    };
+    if (handoff && overlay && overlay.parentNode) {
+      overlay.style.pointerEvents = 'none';
+      overlay.style.transition = `opacity ${HANDOFF_FADE_MS}ms ease`;
+      window.requestAnimationFrame(() => { overlay.style.opacity = '0'; });
+      window.setTimeout(cleanup, HANDOFF_FADE_MS + 60);
+    } else {
+      cleanup();
     }
     return true;
   }
@@ -845,13 +865,33 @@ const WorkoutCelebrateVideo = (() => {
     return show(pick, { source: found });
   }
 
+  function savedAndClosed() {
+    const modal = document.getElementById('modalOverlay');
+    return !modal || !modal.classList.contains('show'); // 열려 있으면 검증 실패 등으로 저장되지 않음
+  }
+
+  // 저장 버튼 핸들러(저장 → 작성 창 닫기 → 홈 다시 그리기)는 같은 클릭 안에서 끝난다.
+  // 작성 창이 닫히는 순간을 MutationObserver(마이크로태스크, 다음 화면이 그려지기 전)로 잡아서 바로
+  // 영상 화면을 깐다 → 작성 창이 닫힌 뒤 홈 화면이 한두 프레임 비치는 일이 없다.
+  function armImmediateShow() {
+    const modal = document.getElementById('modalOverlay');
+    if (!modal || !modal.classList.contains('show') || typeof MutationObserver === 'undefined') return;
+    const mo = new MutationObserver(() => {
+      if (modal.classList.contains('show')) return;
+      mo.disconnect();
+      handleSaved();
+    });
+    mo.observe(modal, { attributes: true, attributeFilter: ['class'] });
+    window.setTimeout(() => mo.disconnect(), SAVE_DELAY_MS + 500);
+  }
+
+  // 위 경로가 못 잡은 경우를 위한 예전 방식 (쿨다운 덕분에 두 번 뜨지 않는다)
   function onClickCapture(e) {
     const saveBtn = e.target && e.target.closest && e.target.closest('#saveBtn');
     if (!saveBtn || saveBtn.disabled) return;
+    armImmediateShow();
     window.setTimeout(() => {
-      const modal = document.getElementById('modalOverlay');
-      const closed = !modal || !modal.classList.contains('show');
-      if (!closed) return; // 검증 실패 등으로 저장되지 않음
+      if (!savedAndClosed()) return;
       handleSaved();
     }, SAVE_DELAY_MS);
   }
