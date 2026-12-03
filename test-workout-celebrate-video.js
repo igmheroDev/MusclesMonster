@@ -138,7 +138,7 @@ W.SCENE_ORDER.forEach((s) => {
 assert(sw.includes(`const CELEBRATE_ASSET_VERSION = '${W.CELEBRATE_ASSET_VERSION}'`), 'sw와 모듈의 영상 버전 문자열이 같다');
 assert(sw.includes('isCurrentCelebrateAsset') && sw.includes("searchParams.get('v')"), 'sw 이전은 현재 버전 쿼리만 옮긴다');
 assert(!/cache\.match\(\s*key\s*,\s*\{\s*ignoreSearch\s*:\s*true/.test(sw), '축하 영상 캐시 조회에 ignoreSearch 없음');
-assert(/recovr-cache-v(\d+)/.test(sw) && Number(/recovr-cache-v(\d+)/.exec(sw)[1]) >= 111, 'sw 버전 v111+');
+assert(/recovr-cache-v(\d+)/.test(sw) && Number(/recovr-cache-v(\d+)/.exec(sw)[1]) >= 112, 'sw 버전 v112+');
 assert(!sw.includes("assets/celebrate/shoulders.mp4"), '旧 shoulders 에셋 제거');
 assert(!sw.includes("assets/celebrate/arms.mp4"), '旧 arms 에셋 제거');
 assert(!sw.includes("assets/celebrate/legs-front.mp4"), '旧 legs-front 에셋 제거');
