@@ -118,7 +118,7 @@ const WorkoutCompleteMap = (() => {
       }
       .wcm-logo {
         text-align: center;
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-weight: 700;
         letter-spacing: 0.12em;
         font-size: 12px;
@@ -128,7 +128,7 @@ const WorkoutCompleteMap = (() => {
       .wcm-title {
         text-align: center;
         margin-top: 8px;
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-size: 24px;
         font-weight: 700;
         color: ${MINT};
@@ -188,7 +188,7 @@ const WorkoutCompleteMap = (() => {
         text-align: center;
       }
       .wcm-stat-val {
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-size: 16px;
         font-weight: 700;
         color: var(--text, #e8e8f0);

@@ -58,10 +58,10 @@ const BackupWriter = (() => {
 
   function getBackupStatusHint() {
     if (isSamsungInternet()) {
-      return '삼성 인터넷 미지원 · Chrome 또는 수동보내기 이용';
+      return '삼성 인터넷 미지원 · Chrome 또는 수동 내보내기 이용';
     }
     if (!supportsAutoFileBackup()) {
-      return '이 브라우저 미지원 (수동보내기 이용)';
+      return '이 브라우저 미지원 (수동 내보내기 이용)';
     }
     return '';
   }

@@ -159,15 +159,23 @@ createdElements.push(cqaOverlay);
 // ------------------------------------------------------------
 // 전역 매니저 모킹: CardioTracker / CardioMetrics (읽기 전용 재사용 대상)
 // ------------------------------------------------------------
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  const p = (x) => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// 세부 지표 시트는 "최근 7일"만 보여 주므로, 날짜를 오늘 기준으로 둔다.
 const seededWorkouts = [
   {
-    date: '2026-09-14',
+    date: daysAgo(3),
     exercises: [
       { name: '천국의 계단', mode: 'duration', durationMin: 20, cardioMetrics: { distanceKm: 1.2, calories: 180 } },
     ],
   },
   {
-    date: '2026-09-16',
+    date: daysAgo(1),
     exercises: [
       { name: '천국의 계단', mode: 'duration', durationMin: 15 },
       { name: '로잉머신', mode: 'duration', durationMin: 10, cardioMetrics: { avgHeartRate: 140 } },
@@ -288,14 +296,16 @@ assert(clqaJs.includes('metricsMod.formatSummary'), 'CardioMetrics.formatSummary
 assert(!/^\s*const\s+CardioTracker\s*=/m.test(clqaJs) && !/^\s*const\s+CardioMetrics\s*=/m.test(clqaJs),
   'CardioTracker/CardioMetrics를 재정의하지 않고 참조만 함');
 
-console.log('=== 7. 정적 연동 검사 (index.html / sw.js) ===');
+console.log('=== 7. 정적 연동 검사 (index.html / sw.js / lazyLoader.js) ===');
 const indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-assert(indexHtml.includes('<script src="cardioListQuickActions.js"></script>'), '스크립트 등록');
+const lazyJs = fs.readFileSync(path.join(__dirname, 'lazyLoader.js'), 'utf8');
+assert(lazyJs.includes("'cardioListQuickActions.js'"), '지연 로더 quick 그룹에 등록');
+assert(lazyJs.indexOf("'cardioListQuickActions.js'") > lazyJs.indexOf('quick:'), 'quick 그룹 안에 있음');
+assert(!indexHtml.includes('<script src="cardioListQuickActions.js"></script>'), '첫 화면 동기 스크립트 태그는 없음(지연 로드)');
 assert(indexHtml.includes('CardioListQuickActions.init()'), '부트스트랩에서 init 호출');
 assert(indexHtml.includes('id="cqaOverlay"'), '전용 오버레이 컨테이너 추가');
 assert(!indexHtml.match(/\.cqa-overlay\s*\{/), '신규 CSS 클래스 추가 없이 기존 esh-overlay 재사용');
-assert(indexHtml.indexOf('<script src="cardioListQuickActions.js">') > indexHtml.indexOf('<script src="cardioTracker.js">'),
-  'CardioTracker 스크립트 이후에 로드됨(의존 모듈 먼저 로드)');
+assert(indexHtml.includes('<script src="cardioTracker.js"></script>'), '의존 모듈 CardioTracker는 먼저 동기 로드');
 
 const swJs = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
 assert(swJs.includes("'./cardioListQuickActions.js'"), 'sw ASSETS 등록');

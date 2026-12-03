@@ -88,7 +88,7 @@ const ComboFx = (() => {
         left: 0;
         top: 0;
         transform: translate(-50%, 0);
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-weight: 800;
         font-size: 17px;
         white-space: nowrap;
@@ -130,7 +130,7 @@ const ComboFx = (() => {
         top: 0;
         transform: translate(-50%, 0);
         white-space: nowrap;
-        font-family: 'Space Grotesk', sans-serif;
+        font-family: var(--font-sans);
         font-weight: 800;
         font-size: 15px;
         color: #ffd600;

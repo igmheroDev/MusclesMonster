@@ -12,9 +12,10 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>RECOVR — 근육 회복 트래커</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap');
-
   :root {
+    /* 한글은 시스템 글꼴과 Pretendard. 외부 웹폰트 요청 없음 */
+    --font-sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+
     --bg: #0a0a0f;
     --surface: #14141c;
     --card: #1a1a24;
@@ -107,7 +108,7 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     min-height: 100vh;
     padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
   }
@@ -128,7 +129,7 @@
   }
 
   .logo {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-weight: 700;
     font-size: 19px;
     letter-spacing: 0.04em;
@@ -283,7 +284,7 @@
   }
 
   .hero-pct {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 46px;
     font-weight: 700;
     line-height: 1;
@@ -373,7 +374,7 @@
   .mc-detail { font-size: 10.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .mc-right { text-align: right; flex-shrink: 0; }
-  .mc-pct { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700; }
+  .mc-pct { font-family: var(--font-sans); font-size: 18px; font-weight: 700; }
   .mc-time { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
 
   .bar-track { height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; }
@@ -393,7 +394,7 @@
     padding: 14px;
   }
   .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; letter-spacing: 0.04em; }
-  .stat-val { font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 700; }
+  .stat-val { font-family: var(--font-sans); font-size: 22px; font-weight: 700; }
   .stat-sub { font-size: 10px; color: var(--muted2); margin-top: 2px; }
 
   /* ===== Workout list ===== */
@@ -517,7 +518,7 @@
     margin: 0 auto 16px;
   }
 
-  .modal-title { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+  .modal-title { font-family: var(--font-sans); font-size: 18px; font-weight: 700; margin-bottom: 16px; }
 
   .form-group { margin-bottom: 14px; }
   .form-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: block; letter-spacing: 0.04em; }
@@ -542,7 +543,7 @@
     padding: 11px 12px;
     color: var(--text);
     font-size: 14px;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   input:focus { outline: none; border-color: var(--cyan); }
   input[type="date"]::-webkit-calendar-picker-indicator,
@@ -602,7 +603,7 @@
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     white-space: nowrap;
   }
   .pick-exercise-top-btn:active { background: rgba(0,229,255,0.12); }
@@ -764,7 +765,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 15px;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -791,7 +792,7 @@
     border-radius: 6px;
     background: var(--surface);
     color: var(--text);
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 14px;
     font-weight: 600;
     text-align: center;
@@ -892,7 +893,7 @@
     margin-bottom: 4px;
   }
   .rest-timer-display {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 36px;
     font-weight: 700;
     text-align: center;
@@ -987,7 +988,7 @@
     margin: 4px 2px 6px;
   }
   .duration-total-val {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-weight: 700;
     color: var(--cyan);
     margin-left: 4px;
@@ -1036,7 +1037,7 @@
     font-weight: 700;
     cursor: pointer;
     margin-top: 18px;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .save-btn:active { transform: scale(0.98); }
 
@@ -1436,7 +1437,7 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .cal-toggle-btn.selected {
     background: var(--card);
@@ -1527,7 +1528,7 @@
     margin-bottom: 14px;
   }
   .cal-month-label {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 16px;
     font-weight: 700;
   }
@@ -1835,12 +1836,12 @@
     animation: mh-pulse-mid 3s ease-in-out infinite;
   }
   .mh-region-text {
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     text-shadow: 0 1px 3px rgba(0,0,0,0.75), 0 0 6px rgba(0,0,0,0.35);
     pointer-events: none;
   }
   .mh-region-label {
-    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-size: 9px;
     font-weight: 700;
     letter-spacing: -0.02em;
@@ -2064,7 +2065,7 @@
     padding: 9px 8px;
     color: var(--text);
     font-size: 12px;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .cardio-metrics-fields input::placeholder { color: var(--muted2); font-size: 11px; }
   .cardio-metrics-hint {
@@ -2113,7 +2114,7 @@
     color: var(--text);
     font-size: 13px;
     font-weight: 600;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     cursor: pointer;
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
@@ -2161,7 +2162,7 @@
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .rec-apply-btn:active { transform: scale(0.98); }
 
@@ -2243,7 +2244,7 @@
     background: var(--card);
     color: var(--muted);
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .ai-quick-btn:active { background: var(--card-hover); color: var(--cyan); border-color: rgba(0,229,255,0.3); }
   .ai-coach-open-btn {
@@ -2256,7 +2257,7 @@
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .ai-coach-open-btn:active { transform: scale(0.98); }
 
@@ -2288,7 +2289,7 @@
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
   }
-  .ai-chat-header-title { font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 700; }
+  .ai-chat-header-title { font-family: var(--font-sans); font-size: 16px; font-weight: 700; }
   .ai-chat-header-actions { display: flex; gap: 12px; align-items: center; }
   .ai-chat-action {
     font-size: 11px;
@@ -2296,7 +2297,7 @@
     cursor: pointer;
     background: none;
     border: none;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
   }
   .ai-chat-messages {
     flex: 1;
@@ -2354,7 +2355,7 @@
     background: var(--card);
     color: var(--text);
     font-size: 13px;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     resize: none;
     min-height: 42px;
     max-height: 100px;
@@ -2368,7 +2369,7 @@
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     flex-shrink: 0;
   }
   .ai-chat-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -2394,7 +2395,7 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     transition: all 0.15s;
   }
   .log-tab.selected {
@@ -2447,7 +2448,7 @@
     color: var(--muted);
     font-size: 18px;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     transition: all 0.12s;
   }
   .fatigue-btn span {
@@ -2515,7 +2516,7 @@
   .dm-set-name { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
   .dm-progress-badge {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 18px;
     font-weight: 700;
     color: var(--yellow);
@@ -2631,7 +2632,7 @@
   .dm-mission-icon { font-size: 18px; flex-shrink: 0; }
   .dm-mission-name { font-size: 13.5px; font-weight: 600; flex: 1; min-width: 0; }
   .dm-mission-target {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 15px;
     font-weight: 700;
     color: var(--cyan);
@@ -2692,7 +2693,7 @@
     flex-shrink: 0;
   }
   .ex-picker-header-title {
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-sans);
     font-size: 17px;
     font-weight: 700;
   }
@@ -2702,7 +2703,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     min-width: 44px;
     min-height: 44px;
     padding: 10px 12px;
@@ -2720,7 +2721,7 @@
     background: var(--card);
     color: var(--text);
     font-size: 14px;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6b85' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: 12px center;
@@ -2743,7 +2744,7 @@
     color: var(--text);
     font-size: 12px;
     font-weight: 600;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     appearance: none;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
@@ -2771,7 +2772,7 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     white-space: nowrap;
   }
   .ex-picker-chip.selected {
@@ -2800,7 +2801,7 @@
     color: var(--text);
     cursor: pointer;
     text-align: left;
-    font-family: 'Inter', sans-serif;
+    font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
   }
   .ex-picker-item:last-child { border-bottom: none; }
@@ -3896,7 +3897,7 @@
     <div class="form-group">
       <label class="form-label">루틴 템플릿</label>
       <div style="display:flex;gap:8px">
-        <select id="templateSelect" onchange="loadTemplate()" style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 12px;color:var(--text);font-size:13px;font-family:'Inter',sans-serif">
+        <select id="templateSelect" onchange="loadTemplate()" style="flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:11px 12px;color:var(--text);font-size:13px;font-family:var(--font-sans)">
           <option value="">템플릿 불러오기...</option>
         </select>
         <button class="type-btn" style="flex:0 0 auto;padding:11px 14px" onclick="saveAsTemplate()">현재 저장</button>

@@ -57,6 +57,7 @@ ok(contrast(varOf(light, 'text'), lightBgs['card-hover']) >= 4.5, '라이트 본
 const files = ['app.js', 'backupWriter.js', 'index.html', 'sw.js', 'bodyMap3d.js', 'bodyMapLive.js', 'workoutCompleteMap.js', 'celebrateFx.js'];
 const joined = files.map(read).join('\n');
 ok(!joined.includes('전체 데이터보내기'), '오타 "전체 데이터보내기" 없음');
+ok(!joined.includes('수동보내기'), '남은 오타 "수동보내기" 없음');
 ok((read('backupWriter.js').match(/전체 데이터 내보내기/g) || []).length >= 4, 'backupWriter 안내문에 "전체 데이터 내보내기"');
 ok(read('app.js').includes('전체 데이터 내보내기'), 'app.js 안내문에 "전체 데이터 내보내기"');
 ok(html.includes('<div class="sr-label">전체 데이터 내보내기</div>'), '설정 화면 라벨은 그대로 "전체 데이터 내보내기"');
