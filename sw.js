@@ -1,7 +1,7 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v112';
+const CACHE_NAME = 'recovr-cache-v113';
 // 축하 영상 URL 버전. 파일명이 같아도 예전 캐시를 쓰지 않게 한다.
-const CELEBRATE_ASSET_VERSION = 'shoujo2';
+const CELEBRATE_ASSET_VERSION = 'shoujo3';
 const ASSETS = [
   './',
   './index.html',
@@ -63,6 +63,7 @@ const ASSETS = [
   './muscleGrowthTracker.js',
   './muscleGrowthDetail.js',
   './workoutCelebrateVideo.js',
+  './workoutSparkleFinale.js',
   './youtubeSearchLink.js',
   './navTabHighlight.js',
   './heatmapModeTabs.js',
@@ -73,6 +74,37 @@ const ASSETS = [
   './listQuickActions.js',
   './cardioListQuickActions.js',
   './trendChartQuickActions.js',
+  // 근육 반짝 결과(WorkoutSparkleFinale) 그림·마스크: 작아서(약 380KB) 설치 때 미리 받는다.
+  './assets/celebrate/sparkle/art.jpg?v=shoujo3',
+  './assets/celebrate/sparkle/art-lit.jpg?v=shoujo3',
+  './assets/celebrate/sparkle/aura.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_chest.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_chest.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_chest.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_shoulders.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_shoulders.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_shoulders.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_biceps.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_biceps.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_biceps.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_triceps.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_triceps.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_triceps.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_forearms.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_forearms.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_forearms.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_abs.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_abs.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_abs.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_obliques.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_obliques.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_obliques.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_quads.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_quads.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_quads.png?v=shoujo3',
+  './assets/celebrate/sparkle/m_calves.png?v=shoujo3',
+  './assets/celebrate/sparkle/e_calves.png?v=shoujo3',
+  './assets/celebrate/sparkle/b_calves.png?v=shoujo3',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -138,6 +170,7 @@ const NETWORK_FIRST_PATHS = [
   '/muscleGrowthTracker.js',
   '/muscleGrowthDetail.js',
   '/workoutCelebrateVideo.js',
+  '/workoutSparkleFinale.js',
   '/youtubeSearchLink.js',
   '/navTabHighlight.js',
   '/heatmapModeTabs.js',

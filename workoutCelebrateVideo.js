@@ -10,6 +10,8 @@
 // 하단 왼쪽에 오늘 운동한 모든 부위의 성장/자극 칩.
 // 기존 운동 완료 요약(WorkoutCompleteMap)은 그대로 아래에 뜨고,
 // 이 영상 오버레이가 닫히면 그대로 보인다. 다른 모듈은 수정하지 않는다.
+// 저장으로 뜬 영상이 닫히면 'workout-celebrate:closed' 이벤트(detail: pick, workout,
+// workouts, reason)를 보낸다 → WorkoutSparkleFinale(근육 반짝 결과)가 이어서 뜬다.
 // ============================================================
 
 const WorkoutCelebrateVideo = (() => {
@@ -17,7 +19,7 @@ const WorkoutCelebrateVideo = (() => {
   const OVERLAY_ID = 'wcvOverlay';
   const ASSET_DIR = 'assets/celebrate/';
   // 파일명은 그대로 두고 쿼리만 올려서, 예전 서비스워커 캐시를 쓰지 않게 한다.
-  const CELEBRATE_ASSET_VERSION = 'shoujo2';
+  const CELEBRATE_ASSET_VERSION = 'shoujo3';
   const LIME = '#b8ff3d';
   const TEAL = '#1aa88a';
   const LIME_THRESHOLD = 1.5;
@@ -617,9 +619,12 @@ const WorkoutCelebrateVideo = (() => {
     active.timers = [];
   }
 
-  function hide() {
+  const CLOSE_EVENT = 'workout-celebrate:closed';
+
+  // reason: 'tap' | 'escape' | 'ended' | 'replace' | 'api'
+  function hide(reason) {
     if (!active) return false;
-    const { overlay, video, onKey } = active;
+    const { overlay, video, onKey, pick, source } = active;
     clearTimers();
     document.removeEventListener('keydown', onKey, true);
     if (video) {
@@ -629,6 +634,14 @@ const WorkoutCelebrateVideo = (() => {
     }
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     active = null;
+    const why = typeof reason === 'string' ? reason : 'api';
+    if (source && source.workout && why !== 'replace') {
+      try {
+        document.dispatchEvent(new CustomEvent(CLOSE_EVENT, {
+          detail: { pick, workout: source.workout, workouts: source.workouts, reason: why },
+        }));
+      } catch (e) { /* ignore */ }
+    }
     return true;
   }
 
@@ -714,7 +727,7 @@ const WorkoutCelebrateVideo = (() => {
     const now = Date.now();
     if (!o.force && now - lastShownAt < COOLDOWN_MS) return false;
     lastShownAt = now;
-    hide();
+    hide('replace');
     ensureStyles();
 
     const scene = pick.scene;
@@ -744,13 +757,13 @@ const WorkoutCelebrateVideo = (() => {
     // 오프라인 등으로 포스터도 못 받으면 깨진 이미지 아이콘 대신 어두운 배경+문구만 보인다
     const posterImg = overlay.querySelector('.wcv-poster');
     if (posterImg) posterImg.addEventListener('error', () => { posterImg.style.display = 'none'; });
-    const onKey = (e) => { if (e.key === 'Escape') hide(); };
-    active = { overlay, video, timers: [], onKey, textShown: false, posterMode: false, scene };
+    const onKey = (e) => { if (e.key === 'Escape') hide('escape'); };
+    active = { overlay, video, timers: [], onKey, textShown: false, posterMode: false, scene, pick, source: o.source || null };
 
     // 아무 곳이나 탭하면 닫기 (버튼 포함)
     overlay.addEventListener('click', (e) => {
       e.stopPropagation();
-      hide();
+      hide('tap');
     });
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(overlay);
@@ -771,7 +784,7 @@ const WorkoutCelebrateVideo = (() => {
     video.addEventListener('ended', () => {
       showText();
       if (!active || active.video !== video) return;
-      active.timers.push(window.setTimeout(hide, AUTO_CLOSE_AFTER_END_MS));
+      active.timers.push(window.setTimeout(() => hide('ended'), AUTO_CLOSE_AFTER_END_MS));
     });
     video.addEventListener('error', () => { if (active && active.video === video) showPosterMode(); });
     video.src = videoUrl(scene);
@@ -829,7 +842,7 @@ const WorkoutCelebrateVideo = (() => {
     let pick = null;
     try { pick = pickScene(found.workout, found.workouts); } catch (e) { pick = null; }
     if (!pick) return false;
-    return show(pick);
+    return show(pick, { source: found });
   }
 
   function onClickCapture(e) {
@@ -880,6 +893,7 @@ const WorkoutCelebrateVideo = (() => {
     LIME,
     TEAL,
     CELEBRATE_ASSET_VERSION,
+    CLOSE_EVENT,
     videoUrl,
     posterUrl,
   };
