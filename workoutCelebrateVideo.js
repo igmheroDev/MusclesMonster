@@ -17,7 +17,7 @@ const WorkoutCelebrateVideo = (() => {
   const OVERLAY_ID = 'wcvOverlay';
   const ASSET_DIR = 'assets/celebrate/';
   // 파일명은 그대로 두고 쿼리만 올려서, 예전 서비스워커 캐시를 쓰지 않게 한다.
-  const CELEBRATE_ASSET_VERSION = 'shoujo1';
+  const CELEBRATE_ASSET_VERSION = 'shoujo2';
   const LIME = '#b8ff3d';
   const TEAL = '#1aa88a';
   const LIME_THRESHOLD = 1.5;

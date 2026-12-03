@@ -78,7 +78,7 @@ function loadSw(caches, fetchFn) {
 (async () => {
   const W = require('./workoutCelebrateVideo.js');
   const ver = W.CELEBRATE_ASSET_VERSION;
-  assert(ver === 'shoujo1', `모듈 버전 ${ver}`);
+  assert(ver === 'shoujo2', `모듈 버전 ${ver}`);
   assert(W.videoUrl('chest') === `assets/celebrate/chest.mp4?v=${ver}`, 'videoUrl');
   assert(W.posterUrl('chest') === `assets/celebrate/chest-poster.jpg?v=${ver}`, 'posterUrl');
 
@@ -86,7 +86,7 @@ function loadSw(caches, fetchFn) {
   const caches0 = makeCaches();
   const sw0 = loadSw(caches0, async () => new Response('x'));
   assert(sw0.CELEBRATE_ASSET_VERSION === ver, 'sw 버전 동기화');
-  assert(sw0.CACHE_NAME === 'recovr-cache-v111', `캐시 이름 ${sw0.CACHE_NAME}`);
+  assert(sw0.CACHE_NAME === 'recovr-cache-v112', `캐시 이름 ${sw0.CACHE_NAME}`);
   const versioned = new URL(`/assets/celebrate/chest.mp4?v=${ver}`, ORIGIN);
   const plain = new URL('/assets/celebrate/chest.mp4', ORIGIN);
   const oldVer = new URL('/assets/celebrate/chest.mp4?v=old0', ORIGIN);

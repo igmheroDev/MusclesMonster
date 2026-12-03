@@ -1,7 +1,7 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v111';
+const CACHE_NAME = 'recovr-cache-v112';
 // 축하 영상 URL 버전. 파일명이 같아도 예전 캐시를 쓰지 않게 한다.
-const CELEBRATE_ASSET_VERSION = 'shoujo1';
+const CELEBRATE_ASSET_VERSION = 'shoujo2';
 const ASSETS = [
   './',
   './index.html',
