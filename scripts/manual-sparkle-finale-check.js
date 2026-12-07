@@ -2,7 +2,7 @@
 'use strict';
 /**
  * 근육 반짝 결과(WorkoutSparkleFinale) 크로스체크 (수동 실행용)
- *   PW_PATH=<playwright 경로> CHROME=/usr/bin/google-chrome OUT=<폴더> [VIDEO=1] node scripts/manual-sparkle-finale-check.js [rootDir]
+ *   PW_PATH=<playwright 경로> CHROME=/usr/bin/google-chrome OUT=<폴더> [GENDER=female|male] [VIDEO=1] node scripts/manual-sparkle-finale-check.js [rootDir]
  * - iPhone 13(390x844) / Pixel 5(412x915), touch on
  * - 실제 저장 버튼 탭 → 축하 영상 → 탭으로 닫기 → 근육 반짝 → 탭(건너뛰기) → 결과 → 확인 → 운동 완료 요약
  * - 진행 중 라벨이 얼굴·주먹 금지 영역과 겹치는지 프레임마다 확인
@@ -18,6 +18,7 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..'));
 const OUT = process.env.OUT || '/workspace/mm-crosscheck-shots/sparkle-finale';
+const GENDER = process.env.GENDER || ''; // female 이면 프로필 성별을 여자로 심어 여자 영상·반짝 에셋을 쓴다
 const { chromium, devices } = require(process.env.PW_PATH || 'playwright');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -97,17 +98,20 @@ async function newPage(browser, base, dev, extra) {
   });
   const errors = [];
   const page = await ctx.newPage();
+  const requests = [];
+  page.on('request', (rq) => { const u = rq.url(); if (u.includes('/assets/celebrate/')) requests.push(u.replace(/^https?:\/\/[^/]+/, '')); });
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.addInitScript((data) => {
+  await page.addInitScript(({ data, gender }) => {
     if (!localStorage.getItem('__seeded')) {
       localStorage.setItem('recovr_workouts_v1', JSON.stringify(data));
+      if (gender) localStorage.setItem('recovr_settings_v1', JSON.stringify({ baseRecoveryHours: 48, profile: { gender } }));
       localStorage.setItem('__seeded', '1');
     }
-  }, seed());
+  }, { data: seed(), gender: GENDER });
   await page.goto(base + '/index.html', { waitUntil: 'load' });
   await sleep(1200);
-  return { ctx, page, errors };
+  return { ctx, page, errors, requests };
 }
 
 async function saveWorkout(page, exercises) {
@@ -121,12 +125,12 @@ async function saveWorkout(page, exercises) {
 
 // 화면 상태 + 라벨·금지 영역 겹침 검사
 async function sparkleState(page) {
-  return page.evaluate(() => {
+  return page.evaluate((gender) => {
     const o = document.getElementById('wsfOverlay');
     if (!o) return { open: false };
     const st = window.WorkoutSparkleFinale && WorkoutSparkleFinale.__state;
     const stage = o.querySelector('.wsf-stage').getBoundingClientRect();
-    const zones = WorkoutSparkleFinale.POINTS._keepout.map((z) => ({
+    const zones = (gender === 'female' ? WorkoutSparkleFinale.POINTS_FEMALE : WorkoutSparkleFinale.POINTS)._keepout.map((z) => ({
       left: stage.left + z[0] * stage.width, top: stage.top + z[1] * stage.height,
       right: stage.left + z[2] * stage.width, bottom: stage.top + z[3] * stage.height,
     }));
@@ -176,8 +180,9 @@ async function sparkleState(page) {
         sheetOrCardAtFinal: fin ? [...o.querySelectorAll('.wsf-card,.wsf-live,.wsf-sheet,.wsf-sum,.wsf-tagcol')].filter((e) => getComputedStyle(e).visibility !== 'hidden' && Number(getComputedStyle(e).opacity) > 0.05).length : 0,
       },
       fontFamily: getComputedStyle(o).fontFamily,
+      artSrc: (o.querySelector('.wsf-art') || {}).src || null,
     };
-  });
+  }, GENDER);
 }
 
 async function tapCenterLeft(page) {
@@ -197,9 +202,11 @@ async function tapCenterLeft(page) {
     for (const dev of devs) {
       const r = (report.devices[dev.name] = {});
       // 1) 실제 저장 → 영상 → 탭으로 닫기 → 반짝
-      const { ctx, page, errors } = await newPage(browser, base, dev);
+      const { ctx, page, errors, requests } = await newPage(browser, base, dev);
       await saveWorkout(page, TODAY);
       await sleep(1500);
+      r.videoSrc = await page.evaluate(() => { const v = document.querySelector('#wcvOverlay video'); return v ? v.currentSrc || v.src : null; });
+      await page.screenshot({ path: path.join(OUT, `${dev.name}-0-video.png`) });
       await tapCenterLeft(page); // 영상 닫기
       await page.waitForSelector('#wsfOverlay', { timeout: 3000 });
       await sleep(450); // 영상 화면은 반짝 위에서 0.3초 동안 사라진다
@@ -249,6 +256,7 @@ async function tapCenterLeft(page) {
       }));
       await page.screenshot({ path: path.join(OUT, `${dev.name}-4-after-ok-wcm.png`) });
       r.errors = errors.slice(0, 10);
+      r.celebrateRequests = [...new Set(requests)].filter((u) => !u.includes('/sparkle/') || u.includes('art.jpg') || u.includes('aura.png'));
       await ctx.close();
 
       // 2) reduced motion

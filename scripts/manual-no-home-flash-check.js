@@ -2,7 +2,7 @@
 'use strict';
 /**
  * 저장 → 축하 영상 → 근육 반짝 → 닫기 사이에 홈/앱 화면이 비치는 프레임이 있는지 확인 (수동 실행용)
- *   PW_PATH=<playwright> CHROME=/usr/bin/google-chrome OUT=<폴더> TAG=before|after node scripts/manual-no-home-flash-check.js [rootDir]
+ *   PW_PATH=<playwright> CHROME=/usr/bin/google-chrome OUT=<폴더> [GENDER=female|male] TAG=before|after node scripts/manual-no-home-flash-check.js [rootDir]
  * 방법
  *  1) 앱 화면 대신 "형광 초록" 판(#0f0)을 앱 위(z-index 9999, 운동완료요약 아래)에 깔아 둔다.
  *     화면에 초록이 한 픽셀이라도 비치면 앱 화면이 보인다는 뜻이다. (영상·반짝 화면에는 초록이 없다)
@@ -16,6 +16,7 @@ const http = require('http');
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..'));
 const OUT = process.env.OUT || '/workspace/mm-crosscheck-shots/no-flash';
 const TAG = process.env.TAG || 'run';
+const GENDER = process.env.GENDER || '';
 const { chromium, devices } = require(process.env.PW_PATH || 'playwright');
 const zlib = require('zlib');
 fs.mkdirSync(OUT, { recursive: true });
@@ -68,7 +69,7 @@ async function runOne(browser, base, dev, tag) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.addInitScript((data) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('recovr_workouts_v1', JSON.stringify(data)); localStorage.setItem('__seeded', '1'); } }, seed());
+  await page.addInitScript(({ data, gender }) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('recovr_workouts_v1', JSON.stringify(data)); if (gender) localStorage.setItem('recovr_settings_v1', JSON.stringify({ baseRecoveryHours: 48, profile: { gender } })); localStorage.setItem('__seeded', '1'); } }, { data: seed(), gender: GENDER });
   await page.goto(base + '/index.html', { waitUntil: 'load' });
   await sleep(1500);
   // 앱 위에 초록 판 (오버레이들보다 아래)
