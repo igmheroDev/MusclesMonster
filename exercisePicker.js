@@ -79,6 +79,9 @@ const ExercisePicker = (() => {
     if (name.toLowerCase().includes(q)) return true;
     if (normalized.includes(nq)) return true;
     if (toChosung(name).includes(q)) return true;
+    if (nq && toChosung(name.replace(/\s+/g, '')).includes(nq)) return true; // 띄어쓰기 없이 친 초성(ㅅㅍㅎㅇㄹㅇ)
+    // 브랜드('파나타')·영문 이름·별칭으로도 검색
+    if (typeof ExerciseCatalog !== 'undefined' && ExerciseCatalog.matchesQuery && ExerciseCatalog.matchesQuery(name, q)) return true;
     return false;
   }
 
@@ -191,6 +194,7 @@ const ExercisePicker = (() => {
       equipment: getEquipmentType(name),
       icon: getExerciseIcon(name),
       categoryLabel: getCategoryLabel(name),
+      brand: (typeof ExerciseCatalog !== 'undefined' && ExerciseCatalog.getBrand) ? ExerciseCatalog.getBrand(name) : null,
       lastDate: lastPerformedMap ? lastPerformedMap[name] : null,
     }));
   }
@@ -240,7 +244,9 @@ const ExercisePicker = (() => {
 
     el.innerHTML = items.map(item => {
       const lastLabel = item.lastDate ? formatLastPerformed(item.lastDate) : '';
-      const meta = [item.categoryLabel, lastLabel].filter(Boolean).join(' · ');
+      const brandTokens = item.brand ? String(item.brand).split('·') : [];
+      const brandLabel = brandTokens.length > 2 ? `${brandTokens.slice(0, 2).join('·')} 외 ${brandTokens.length - 2}` : brandTokens.join('·');
+      const meta = [item.categoryLabel, brandLabel, lastLabel].filter(Boolean).join(' · ');
       const encodedName = encodeURIComponent(item.name);
       return `
         <button type="button" class="ex-picker-item" onclick="ExercisePicker.select(decodeURIComponent('${encodedName}'))">
@@ -393,6 +399,7 @@ const ExercisePicker = (() => {
     getEquipmentType,
     getCatalog,
     getFilteredList,
+    matchesSearch,
     init,
     open,
     close,

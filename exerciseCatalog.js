@@ -7,6 +7,9 @@
 //               quads, hamstrings, adductors, calves, core, forearms),
 //               유산소는 'cardio', 스트레칭은 'mobility' (회복 계산에서 제외)
 //   also      : (선택) 회복·성장 계산에 같이 잡을 보조 부위 (주 부위가 맨 앞)
+//   brand     : (선택) 브랜드 이름표 (예: '파나타'). 검색과 목록 표시에 쓰임
+//   en        : (선택) 영문 이름. 검색에만 쓰임 (기록에 저장되는 이름은 한글 그대로)
+//   aliases   : (선택) 검색 별칭 목록. 검색에만 쓰임
 //
 // - 운동 ID/이름은 바꾸지 않습니다. 저장된 운동 기록은 이름으로 그대로 이 표에 연결됩니다.
 // - 표에 없는 이름(사용자가 직접 입력)은 예전처럼 app.js의 키워드 규칙으로 추측합니다.
@@ -17,6 +20,8 @@ const ExerciseCatalog = (() => {
   const EQUIPMENT_KEYS = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'ezbar', 'landmine', 'other'];
   const STRENGTH_MUSCLE_KEYS = ['chest', 'back', 'shoulder', 'biceps', 'triceps', 'quads', 'hamstrings', 'adductors', 'calves', 'core', 'forearms'];
   const ACTIVITY_KEYS = ['cardio', 'mobility'];
+
+  const PANATTA = '파나타';
 
   const EXERCISES = {
     // 가슴
@@ -316,7 +321,128 @@ const ExerciseCatalog = (() => {
     '플랭크 숄더탭': { equipment: 'bodyweight', muscle: 'core' },
     '버드독': { equipment: 'bodyweight', muscle: 'core' },
     '랜드마인 로테이션': { equipment: 'landmine', muscle: 'core' },
+
+    // ── 파나타(Panatta) 머신 ──  brand/en/aliases 는 검색용(이름·기록은 그대로 한글 이름)
+
+    // 파나타 · 등
+    '슈퍼 하이로우': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super High Row', aliases: ['슈퍼하이로우', '슈퍼 하이 로우', '하이로우'] },
+    '슈퍼 파워 로우': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super Power Row' },
+    '슈퍼 로우 로우': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super Low Row', aliases: ['슈퍼 로우로우', '로우로우'] },
+    '슈퍼 로잉 머신': { equipment: 'machine', muscle: 'back', brand: '파나타·짐80', en: 'Super Rowing Machine', aliases: ['슈퍼 로잉', '55도 로잉 머신', '55 degree rowing machine'] },
+    '슈퍼 랫 풀다운 컨버전트': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super Lat Pulldown Convergent', aliases: ['슈퍼 랫 머신', '슈퍼 랫풀다운'] },
+    '슈퍼 랫 풀다운 서큘러': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super Lat Pulldown Circular', aliases: ['슈퍼 랫 머신', '슈퍼 랫풀다운'] },
+    '슈퍼 도르시 바': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super Dorsy Bar', aliases: ['도르시 바', '도시바'] },
+    '슈퍼 슈러그 머신': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Super Shrug Machine', aliases: ['슈러그 머신'] },
+    '슈퍼 풀오버 머신': { equipment: 'machine', muscle: 'back', also: ['chest'], brand: '파나타·짐80', en: 'Super Pullover Machine', aliases: ['풀오버 머신', '풀오버 머신', 'gym80 pull over machine'] },
+    '토탈 백': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Total Back', aliases: ['토탈백'] },
+    '로어 백 머신': { equipment: 'machine', muscle: 'back', brand: '파나타·테크노짐·라이프피트니스·노틸러스', en: 'Lower Back Machine', aliases: ['로우어 백', '하부 척추기립근', '백 익스텐션 머신', 'back extension machine', 'lower back'] },
+    '랫 풀다운 서큘러': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Lat Pulldown Circular', aliases: ['랫풀다운 서큘러'] },
+    '랫 풀다운 컨버전트': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Lat Pulldown Convergent', aliases: ['랫풀다운 컨버전트', '랫 머신 컨버전트'] },
+    '하이로우 컨버전트': { equipment: 'machine', muscle: 'back', brand: '파나타·해머스트렝스·짐80·드랙스', en: 'High Row Convergent', aliases: ['하이로우', '아이소래터럴 하이로우', 'iso-lateral high row', 'high row'] },
+    '로잉 머신 서큘러': { equipment: 'machine', muscle: 'back', brand: PANATTA, en: 'Rowing Machine Circular', aliases: ['로잉 서큘러'] },
+
+    // 파나타 · 가슴
+    '슈퍼 인클라인 벤치 프레스': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Inclined Bench Press', aliases: ['슈퍼 인클라인'] },
+    '슈퍼 호리즌탈 벤치 프레스': { equipment: 'machine', muscle: 'chest', brand: '파나타·해머스트렝스·드랙스', en: 'Super Horizontal Bench Press', aliases: ['슈퍼 벤치 프레스', '호리즌탈 벤치 프레스', 'horizontal bench press'] },
+    '슈퍼 인클라인 체스트 프레스': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Inclined Chest Press', aliases: ['슈퍼 체스트 프레스'] },
+    '슈퍼 버티컬 체스트 프레스': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Vertical Chest Press', aliases: ['슈퍼 체스트 프레스'] },
+    '슈퍼 디클라인 체스트 프레스': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Declined Chest Press', aliases: ['슈퍼 체스트 프레스'] },
+    '슈퍼 미들 체스트 플라이 머신': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Middle Chest Flight Machine', aliases: ['슈퍼 미들 체스트 플라잇', '슈퍼 체스트 플라이'] },
+    '슈퍼 어퍼 체스트 플라이 머신': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Upper Chest Flight Machine', aliases: ['슈퍼 어퍼 체스트 플라잇', '슈퍼 체스트 플라이'] },
+    '슈퍼 로어 체스트 플라이 머신': { equipment: 'machine', muscle: 'chest', brand: PANATTA, en: 'Super Lower Chest Flight Machine', aliases: ['슈퍼 로어 체스트 플라잇', '슈퍼 체스트 플라이'] },
+    '토탈 프레스': { equipment: 'machine', muscle: 'chest', also: ['shoulder', 'triceps'], brand: PANATTA, en: 'Total Press', aliases: ['토탈프레스'] },
+
+    // 파나타 · 어깨
+    '슈퍼 델토이드 프레스': { equipment: 'machine', muscle: 'shoulder', brand: PANATTA, en: 'Super Deltoid Press', aliases: ['슈퍼 숄더 프레스'] },
+    '슈퍼 펙 백': { equipment: 'machine', muscle: 'shoulder', also: ['chest'], brand: '파나타·라이프피트니스·매트릭스·노틸러스', en: 'Super Peck Back', aliases: ['슈퍼 펙백', '슈퍼 리어 델트', '펙 플라이 리어 델트', '리어 델트 펙 플라이', 'pec fly rear delt'] },
+    '바이킹 프레스': { equipment: 'machine', muscle: 'shoulder', brand: '파나타·드랙스', en: 'Viking Press', aliases: ['바이킹 프레스 앤 카프'] },
+
+    // 파나타 · 삼두
+    '슈퍼 프렌치 프레스 머신': { equipment: 'machine', muscle: 'triceps', brand: PANATTA, en: 'Super French Press Machine', aliases: ['프렌치 프레스 머신'] },
+
+    // 파나타 · 대퇴사두
+    '슈퍼 레그 프레스 45°': { equipment: 'machine', muscle: 'quads', brand: '파나타·해머스트렝스·매트릭스·짐80', en: 'Super Leg Press 45°', aliases: ['슈퍼 레그프레스', '슈퍼 레그 프레스', '45도 레그프레스', '리니어 레그 프레스', '45 degree leg press'] },
+    '슈퍼 버티컬 레그 프레스': { equipment: 'machine', muscle: 'quads', brand: PANATTA, en: 'Super Vertical Leg Press', aliases: ['슈퍼 레그프레스', '슈퍼 레그 프레스'] },
+    '슈퍼 레그 프레스 브릿지': { equipment: 'machine', muscle: 'quads', brand: PANATTA, en: 'Super Leg Press Bridge', aliases: ['슈퍼 레그프레스', '슈퍼 레그 프레스'] },
+    '슈퍼 펜듈럼 스쿼트': { equipment: 'machine', muscle: 'quads', brand: '파나타·해머스트렝스·매트릭스·짐80', en: 'Super Pendulum Squat', aliases: ['펜듈럼 스쿼트', '펜듈럼 엑스 스쿼트', 'pendulum-x squat'] },
+    '벨트 스쿼트': { equipment: 'machine', muscle: 'quads', brand: '파나타·해머스트렝스·매트릭스·짐80·뉴텍', en: 'Belt Squat', aliases: ['토처 벨트 스쿼트'] },
+    '슈퍼 스쿼트 머신': { equipment: 'machine', muscle: 'quads', brand: PANATTA, en: 'Super Squat Machine' },
+    '슈퍼 파워 스쿼트': { equipment: 'machine', muscle: 'quads', brand: PANATTA, en: 'Super Power Squat' },
+    '슈퍼 핵 스쿼트': { equipment: 'machine', muscle: 'quads', brand: '파나타·해머스트렝스·매트릭스·사이벡스·드랙스·짐80', en: 'Super Hack Squat', aliases: ['리니어 핵 스쿼트', 'hack squat'] },
+    '파워 러너': { equipment: 'machine', muscle: 'quads', brand: PANATTA, en: 'Power Runner' },
+
+    // 파나타 · 둔근/햄스트링
+    '마스터 글루트 머신': { equipment: 'machine', muscle: 'hamstrings', brand: PANATTA, en: 'Master Gluteus', aliases: ['마스터 글루티어스', '마스터 글루트'] },
+    '멀티 힙 머신': { equipment: 'machine', muscle: 'hamstrings', brand: '파나타·테크노짐', en: 'Multi Hip', aliases: ['멀티힙'] },
+    '리버스 하이퍼익스텐션': { equipment: 'machine', muscle: 'hamstrings', brand: '파나타·매트릭스', en: 'Reverse Hyperextension', aliases: ['리버스 하이퍼', '리버스 백 익스텐션', 'reverse back extension'] },
+    '니링 레그 컬': { equipment: 'machine', muscle: 'hamstrings', brand: '파나타·해머스트렝스·사이벡스·매트릭스·드랙스', en: 'Kneeling Leg Curling', aliases: ['니링 레그컬', '아이소래터럴 니링 레그 컬', 'kneeling leg curl'] },
+    '스탠딩 레그 컬 머신': { equipment: 'machine', muscle: 'hamstrings', brand: PANATTA, en: 'Standing Leg Curling', aliases: ['스탠딩 레그컬'] },
+
+    // 파나타 · 내전/외전근
+    '스탠딩 어브덕터 머신': { equipment: 'machine', muscle: 'adductors', brand: '파나타·드랙스', en: 'Standing Abductor', aliases: ['스탠딩 어브덕션', '스탠딩 힙 어브덕터', 'standing abductor'] },
+
+    // 파나타 · 종아리
+    '슈퍼 카프 핵': { equipment: 'machine', muscle: 'calves', brand: PANATTA, en: 'Super Calf Hack', aliases: ['카프 핵'] },
+    '바이킹 카프레이즈': { equipment: 'machine', muscle: 'calves', brand: PANATTA, en: 'Viking Calf Raise', aliases: ['바이킹 카프', '바이킹 프레스 앤 카프'] },
+
+    // 파나타 · 코어
+    '어브도미널 크런치 머신': { equipment: 'machine', muscle: 'core', brand: '파나타·테크노짐·라이프피트니스·노틸러스·해머스트렝스·짐80·매트릭스', en: 'Abdominal Crunch', aliases: ['복근 머신', '크런치 머신', 'abdominal crunch', 'ab crunch'] },
+    '토션 머신': { equipment: 'machine', muscle: 'core', brand: '파나타·테크노짐·라이프피트니스·노틸러스', en: 'Torsion Machine', aliases: ['로터리 토르소', '토르소 로테이션', 'rotary torso', 'torso rotation'] },
+
+    // ── 다른 브랜드 머신 (실제 모델 이름, 같은 동작은 한 항목에 브랜드를 같이 표시) ──
+    '인클라인 체스트 프레스 머신': { equipment: 'machine', muscle: 'chest', brand: '해머스트렝스·테크노짐·사이벡스·매트릭스·드랙스', en: 'Incline Chest Press Machine', aliases: ['아이소래터럴 인클라인 프레스', 'iso-lateral incline press', 'converging incline press', 'chest incline', '인클라인 프레스 머신'] },
+    '디클라인 체스트 프레스 머신': { equipment: 'machine', muscle: 'chest', brand: '해머스트렝스·매트릭스·드랙스·뉴텍', en: 'Decline Chest Press Machine', aliases: ['아이소래터럴 디클라인 프레스', 'iso-lateral decline press', 'vertical decline bench press', '디클라인 프레스 머신'] },
+    '체스트 백 콤보 머신': { equipment: 'machine', muscle: 'chest', also: ['back'], brand: '해머스트렝스', en: 'Iso-Lateral Chest/Back', aliases: ['아이소래터럴 체스트 백', 'chest back', 'il-cb'] },
+    'D.Y. 로우': { equipment: 'machine', muscle: 'back', brand: '해머스트렝스', en: 'Iso-Lateral D.Y. Row', aliases: ['디와이 로우', 'dy row', 'il-drw'] },
+    '티바 로우 머신': { equipment: 'machine', muscle: 'back', brand: '파나타·해머스트렝스·사이벡스·드랙스·짐80', en: 'T-Bar Row Machine', aliases: ['t-bar row', '티바 머신', '플레이트 티바 로우'] },
+    '스탠딩 래터럴 레이즈 머신': { equipment: 'machine', muscle: 'shoulder', brand: '짐80·뉴텍', en: 'Standing Lateral Raise Machine', aliases: ['standing lateral raise', '스탠딩 레터럴 레이즈 머신', 'standing shoulder lateral raise'] },
+    '브이 스쿼트 머신': { equipment: 'machine', muscle: 'quads', brand: '해머스트렝스·드랙스', en: 'V-Squat', aliases: ['v squat', '브이스쿼트'] },
+    '스쿼트 프레스 머신': { equipment: 'machine', muscle: 'quads', brand: '해머스트렝스·사이벡스', en: 'Squat Press', aliases: ['super squat press', '슈퍼 스쿼트 프레스'] },
+    '스쿼트 런지 머신': { equipment: 'machine', muscle: 'quads', brand: '매트릭스·해머스트렝스', en: 'Squat/Lunge Machine', aliases: ['squat lunge', '스쿼트 런지'] },
   };
+
+  // 일반 운동은 이름·데이터를 그대로 두고, 브랜드 이름/모델 이름으로도 검색에 걸리도록 검색용 표만 따로 둔다 (EXERCISES 는 바뀌지 않음)
+  const SEARCH_ALIASES = {
+    '체스트 프레스 머신': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '매트릭스', '사이벡스', '노틸러스', '짐80'], terms: ['아이소래터럴 벤치 프레스', 'iso-lateral bench press', 'converging chest press', 'dual axis chest press', '인시그니아 체스트 프레스'] },
+    '펙덱 플라이': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '매트릭스', '드랙스', '짐80'], terms: ['super fly', '슈퍼 플라이', 'pectoral fly', 'pec deck', 'chest crossover machine', 'inner chest press'] },
+    '랫 풀다운': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '매트릭스', '사이벡스', '노틸러스', '짐80'], terms: ['아이소래터럴 프론트 랫 풀다운', 'iso-lateral front lat pulldown', 'wide pulldown', '와이드 풀다운', 'diverging lat pull', 'lat machine', 'vertical traction'] },
+    '머신 로우': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '매트릭스', '사이벡스', '노틸러스', '드랙스'], terms: ['아이소래터럴 로우', 'iso-lateral row', 'low row', 'seated row', 'diverging row', 'vertical row', 'upper back', 'iso linear row'] },
+    '숄더 프레스 머신': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '매트릭스', '사이벡스', '노틸러스', '뉴텍'], terms: ['아이소래터럴 숄더 프레스', 'iso-lateral shoulder press', 'converging overhead press', 'shoulder press'] },
+    '머신 레터럴 레이즈': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '매트릭스', '노틸러스'], terms: ['lateral raise', 'deltoid raise', 'delts machine', '래터럴 레이즈 머신'] },
+    '리어 델트 머신': { brands: ['테크노짐', '매트릭스'], terms: ['reverse fly', 'rear delt pec fly'] },
+    '머신 컬': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '노틸러스', '짐80', '뉴텍'], terms: ['arm curl', 'biceps curl', 'bilateral arm curl', 'horizontal biceps'] },
+    '머신 트라이셉스 익스텐션': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '노틸러스'], terms: ['arm extension', 'triceps extension'] },
+    '딥 머신': { brands: ['라이프피트니스', '사이벡스', '노틸러스'], terms: ['triceps press', 'tricep dip'] },
+    '어시스트 풀업': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐'], terms: ['assist dip chin', 'easy chin dip'] },
+    '레그프레스': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '사이벡스', '노틸러스', '매트릭스'], terms: ['seated leg press', 'leg press', '시티드 레그 프레스'] },
+    '핵 스쿼트': { brands: ['해머스트렝스', '매트릭스', '사이벡스', '드랙스', '짐80'], terms: ['linear hack squat', '리니어 핵 스쿼트'] },
+    '레그 익스텐션': { brands: ['해머스트렝스', '라이프피트니스', '테크노짐', '노틸러스', '매트릭스'], terms: ['iso-lateral leg extension', 'reclining leg extension'] },
+    '시티드 레그컬': { brands: ['라이프피트니스', '테크노짐', '노틸러스'], terms: ['seated leg curl', 'leg curl'] },
+    '라잉 레그컬': { brands: ['테크노짐'], terms: ['prone leg curl'] },
+    '힙 쓰러스트 머신': { brands: ['해머스트렝스', '라이프피트니스', '드랙스'], terms: ['glute drive', 'glute bridge', 'hip thrust'] },
+    '글루트 킥백 머신': { brands: ['라이프피트니스', '테크노짐', '노틸러스', '매트릭스'], terms: ['glute', 'glute press', 'glute trainer'] },
+    '힙 어브덕션 머신': { brands: ['라이프피트니스', '테크노짐', '노틸러스', '짐80', '뉴텍'], terms: ['hip abduction', 'abductor', 'abduction 3d'] },
+    '힙 어덕션 머신': { brands: ['라이프피트니스', '테크노짐', '노틸러스'], terms: ['hip adduction', 'adductor'] },
+    '스탠딩 카프레이즈': { brands: ['매트릭스', '사이벡스', '라이프피트니스'], terms: ['standing calf', '60 degree calf', 'calf extension'] },
+    '시티드 카프레이즈': { brands: ['해머스트렝스', '사이벡스', '매트릭스', '짐80'], terms: ['seated calf', 'seated calf raise'] },
+    '스미스 머신 스쿼트': { brands: ['해머스트렝스', '테크노짐', '사이벡스', '매트릭스'], terms: ['smith machine', 'multipower', 'smith press'] },
+  };
+
+  // 브랜드 이름표 → 검색에 같이 걸리는 영문·약칭
+  const BRAND_TERMS = {
+    '파나타': ['panatta'],
+    '해머스트렝스': ['hammer strength', 'hammer', '해머'],
+    '라이프피트니스': ['life fitness', 'insignia', '인시그니아', '라이프'],
+    '테크노짐': ['technogym', 'selection'],
+    '매트릭스': ['matrix', 'magnum'],
+    '사이벡스': ['cybex'],
+    '짐80': ['gym80', 'gym 80', 'pure kraft'],
+    '노틸러스': ['nautilus', 'inspiration'],
+    '드랙스': ['drax', 'pure plate'],
+    '뉴텍': ['newtech', 'onhim', 'm-torture'],
+  };
+
+  function brandTokens(brand) { return brand ? String(brand).split('·').filter(Boolean) : []; }
 
   function norm(name) {
     return String(name == null ? '' : name).toLowerCase().replace(/\s+/g, '');
@@ -361,8 +487,37 @@ const ExerciseCatalog = (() => {
     return Object.keys(EXERCISES);
   }
 
+  /** 브랜드 이름표(예: '파나타'). 없으면 null */
+  function getBrand(name) {
+    const e = get(name);
+    return e && e.brand ? e.brand : null;
+  }
+
+  /** 검색용 이름들(영문 이름·별칭·브랜드와 그 영문 표기). 한글 이름 자체는 포함하지 않음 */
+  function getSearchTerms(name) {
+    const e = get(name);
+    const terms = [];
+    const addBrands = (brand) => brandTokens(brand).forEach((b) => { terms.push(b); (BRAND_TERMS[b] || []).forEach((x) => terms.push(x)); });
+    if (e) {
+      addBrands(e.brand);
+      if (e.en) terms.push(e.en);
+      (e.aliases || []).forEach((a) => terms.push(a));
+    }
+    const sa = SEARCH_ALIASES[name] || SEARCH_ALIASES[Object.keys(SEARCH_ALIASES).find((k) => norm(k) === norm(name))];
+    if (sa) { addBrands((sa.brands || []).join('·')); (sa.terms || []).forEach((t) => terms.push(t)); }
+    return terms;
+  }
+
+  /** 이름 외에 브랜드·영문 이름·별칭으로도 검색에 걸리는지 (띄어쓰기·대소문자 무시) */
+  function matchesQuery(name, query) {
+    const nq = norm(query);
+    if (!nq) return false;
+    return getSearchTerms(name).some((t) => norm(t).indexOf(nq) !== -1);
+  }
+
   return {
     EXERCISES,
+    SEARCH_ALIASES,
     EQUIPMENT_KEYS,
     STRENGTH_MUSCLE_KEYS,
     ACTIVITY_KEYS,
@@ -372,6 +527,9 @@ const ExerciseCatalog = (() => {
     getMuscles,
     getActivityTags,
     names,
+    getBrand,
+    getSearchTerms,
+    matchesQuery,
   };
 })();
 

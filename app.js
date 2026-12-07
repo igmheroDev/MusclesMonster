@@ -230,6 +230,19 @@ const COMMON_EXERCISES = [
   '스모 데드리프트','스티프 레그 데드리프트','케이블 풀스루','45도 하이퍼익스텐션',
   // 코어
   '팔로프 프레스','할로우 홀드','플랭크 숄더탭','버드독','랜드마인 로테이션',
+  // 파나타(Panatta) 머신
+  '슈퍼 하이로우','슈퍼 파워 로우','슈퍼 로우 로우','슈퍼 로잉 머신','슈퍼 랫 풀다운 컨버전트',
+  '슈퍼 랫 풀다운 서큘러','슈퍼 도르시 바','슈퍼 슈러그 머신','슈퍼 풀오버 머신','토탈 백',
+  '로어 백 머신','랫 풀다운 서큘러','랫 풀다운 컨버전트','하이로우 컨버전트','로잉 머신 서큘러',
+  '슈퍼 인클라인 벤치 프레스','슈퍼 호리즌탈 벤치 프레스','슈퍼 인클라인 체스트 프레스','슈퍼 버티컬 체스트 프레스','슈퍼 디클라인 체스트 프레스',
+  '슈퍼 미들 체스트 플라이 머신','슈퍼 어퍼 체스트 플라이 머신','슈퍼 로어 체스트 플라이 머신','토탈 프레스','슈퍼 델토이드 프레스',
+  '슈퍼 펙 백','바이킹 프레스','슈퍼 프렌치 프레스 머신','슈퍼 레그 프레스 45°','슈퍼 버티컬 레그 프레스',
+  '슈퍼 레그 프레스 브릿지','슈퍼 펜듈럼 스쿼트','벨트 스쿼트','슈퍼 스쿼트 머신','슈퍼 파워 스쿼트',
+  '슈퍼 핵 스쿼트','파워 러너','마스터 글루트 머신','멀티 힙 머신','리버스 하이퍼익스텐션',
+  '니링 레그 컬','스탠딩 레그 컬 머신','스탠딩 어브덕터 머신','슈퍼 카프 핵','바이킹 카프레이즈',
+  '어브도미널 크런치 머신','토션 머신',
+  // 다른 브랜드 머신 (해머스트렝스·테크노짐·라이프피트니스·매트릭스 등)
+  '인클라인 체스트 프레스 머신','디클라인 체스트 프레스 머신','체스트 백 콤보 머신','D.Y. 로우','티바 로우 머신','스탠딩 래터럴 레이즈 머신','브이 스쿼트 머신','스쿼트 프레스 머신','스쿼트 런지 머신',
 ];
 
 function getExerciseSuggestions(query) {
@@ -251,7 +264,8 @@ function getExerciseSuggestions(query) {
 
   for (const name of pool) {
     const normalizedName = normalizeExerciseName(name);
-    if (normalizedName.includes(normalizedQuery) && !seen.has(name)) {
+    const byAlias = typeof ExerciseCatalog !== 'undefined' && ExerciseCatalog.matchesQuery && ExerciseCatalog.matchesQuery(name, query);
+    if ((normalizedName.includes(normalizedQuery) || byAlias) && !seen.has(name)) {
       seen.add(name);
       results.push(name);
       if (results.length >= 6) break;
