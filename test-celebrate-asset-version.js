@@ -86,7 +86,7 @@ function loadSw(caches, fetchFn) {
   const caches0 = makeCaches();
   const sw0 = loadSw(caches0, async () => new Response('x'));
   assert(sw0.CELEBRATE_ASSET_VERSION === ver, 'sw 버전 동기화');
-  assert(sw0.CACHE_NAME === 'recovr-cache-v115', `캐시 이름 ${sw0.CACHE_NAME}`);
+  assert(sw0.CACHE_NAME === 'recovr-cache-v116', `캐시 이름 ${sw0.CACHE_NAME}`);
   const versioned = new URL(`/assets/celebrate/chest.mp4?v=${ver}`, ORIGIN);
   const plain = new URL('/assets/celebrate/chest.mp4', ORIGIN);
   const oldVer = new URL('/assets/celebrate/chest.mp4?v=old0', ORIGIN);
