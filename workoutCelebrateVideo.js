@@ -18,8 +18,10 @@ const WorkoutCelebrateVideo = (() => {
   const STYLE_ID = 'workout-celebrate-video-styles';
   const OVERLAY_ID = 'wcvOverlay';
   const ASSET_DIR = 'assets/celebrate/';
+  const FEMALE_ASSET_DIR = 'assets/celebrate/female/'; // 프로필 성별이 female 이면 여자 버전 영상·포스터
+  const SETTINGS_KEY = 'recovr_settings_v1';
   // 파일명은 그대로 두고 쿼리만 올려서, 예전 서비스워커 캐시를 쓰지 않게 한다.
-  const CELEBRATE_ASSET_VERSION = 'shoujo3';
+  const CELEBRATE_ASSET_VERSION = 'shoujo4';
   const LIME = '#b8ff3d';
   const TEAL = '#1aa88a';
   const LIME_THRESHOLD = 1.5;
@@ -86,8 +88,20 @@ const WorkoutCelebrateVideo = (() => {
     return MUSCLE_TO_SCENE[muscle] || null;
   }
 
-  function videoUrl(scene) { return `${ASSET_DIR}${scene}.mp4?v=${CELEBRATE_ASSET_VERSION}`; }
-  function posterUrl(scene) { return `${ASSET_DIR}${scene}-poster.jpg?v=${CELEBRATE_ASSET_VERSION}`; }
+  // 저장된 프로필의 gender 가 'female' 인지 (읽기 실패·없음 → 기존 남자 버전)
+  function profileIsFemale() {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      const st = raw ? JSON.parse(raw) : null;
+      return !!(st && st.profile && st.profile.gender === 'female');
+    } catch (e) { return false; }
+  }
+  // show() 가 시작할 때 한 번 정해서, 영상·포스터가 같은 버전을 쓰게 한다
+  let variantFemale = false;
+  function assetDir(female) { return (female == null ? variantFemale : female) ? FEMALE_ASSET_DIR : ASSET_DIR; }
+  function videoUrl(scene, female) { return `${assetDir(female)}${scene}.mp4?v=${CELEBRATE_ASSET_VERSION}`; }
+  function posterUrl(scene, female) { return `${assetDir(female)}${scene}-poster.jpg?v=${CELEBRATE_ASSET_VERSION}`; }
 
   function colorForPct(pct) {
     return (Number(pct) >= LIME_THRESHOLD) ? LIME : TEAL;
@@ -747,6 +761,7 @@ const WorkoutCelebrateVideo = (() => {
     const now = Date.now();
     if (!o.force && now - lastShownAt < COOLDOWN_MS) return false;
     lastShownAt = now;
+    variantFemale = o.gender != null ? o.gender === 'female' : profileIsFemale();
     hide('replace');
     ensureStyles();
 
@@ -936,6 +951,8 @@ const WorkoutCelebrateVideo = (() => {
     CLOSE_EVENT,
     videoUrl,
     posterUrl,
+    profileIsFemale,
+    FEMALE_ASSET_DIR,
   };
   if (typeof window !== 'undefined') window.WorkoutCelebrateVideo = api;
   return api;

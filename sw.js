@@ -1,7 +1,7 @@
 // RECOVR Service Worker - 오프라인 캐싱
-const CACHE_NAME = 'recovr-cache-v116';
+const CACHE_NAME = 'recovr-cache-v117';
 // 축하 영상 URL 버전. 파일명이 같아도 예전 캐시를 쓰지 않게 한다.
-const CELEBRATE_ASSET_VERSION = 'shoujo3';
+const CELEBRATE_ASSET_VERSION = 'shoujo4';
 const ASSETS = [
   './',
   './index.html',
@@ -75,36 +75,66 @@ const ASSETS = [
   './cardioListQuickActions.js',
   './trendChartQuickActions.js',
   // 근육 반짝 결과(WorkoutSparkleFinale) 그림·마스크: 작아서(약 380KB) 설치 때 미리 받는다.
-  './assets/celebrate/sparkle/art.jpg?v=shoujo3',
-  './assets/celebrate/sparkle/art-lit.jpg?v=shoujo3',
-  './assets/celebrate/sparkle/aura.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_chest.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_chest.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_chest.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_shoulders.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_shoulders.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_shoulders.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_biceps.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_biceps.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_biceps.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_triceps.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_triceps.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_triceps.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_forearms.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_forearms.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_forearms.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_abs.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_abs.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_abs.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_obliques.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_obliques.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_obliques.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_quads.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_quads.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_quads.png?v=shoujo3',
-  './assets/celebrate/sparkle/m_calves.png?v=shoujo3',
-  './assets/celebrate/sparkle/e_calves.png?v=shoujo3',
-  './assets/celebrate/sparkle/b_calves.png?v=shoujo3',
+  './assets/celebrate/sparkle/art.jpg?v=shoujo4',
+  './assets/celebrate/sparkle/art-lit.jpg?v=shoujo4',
+  './assets/celebrate/sparkle/aura.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_chest.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_chest.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_chest.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_shoulders.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_shoulders.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_shoulders.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_biceps.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_biceps.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_biceps.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_triceps.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_triceps.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_triceps.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_forearms.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_forearms.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_forearms.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_abs.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_abs.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_abs.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_obliques.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_obliques.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_obliques.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_quads.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_quads.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_quads.png?v=shoujo4',
+  './assets/celebrate/sparkle/m_calves.png?v=shoujo4',
+  './assets/celebrate/sparkle/e_calves.png?v=shoujo4',
+  './assets/celebrate/sparkle/b_calves.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/art.jpg?v=shoujo4',
+  './assets/celebrate/female/sparkle/art-lit.jpg?v=shoujo4',
+  './assets/celebrate/female/sparkle/aura.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_chest.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_chest.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_chest.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_shoulders.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_shoulders.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_shoulders.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_biceps.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_biceps.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_biceps.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_triceps.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_triceps.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_triceps.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_forearms.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_forearms.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_forearms.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_abs.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_abs.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_abs.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_obliques.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_obliques.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_obliques.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_quads.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_quads.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_quads.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/m_calves.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/e_calves.png?v=shoujo4',
+  './assets/celebrate/female/sparkle/b_calves.png?v=shoujo4',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -205,7 +235,7 @@ self.addEventListener('message', (event) => {
 // 이전 버전 캐시에 이미 받아 둔 축하 영상·포스터는 새 캐시로 옮긴다.
 // 단, 현재 CELEBRATE_ASSET_VERSION(?v=)과 맞는 항목만 옮긴다.
 // 파일명이 같은 예전 영상(버전 쿼리 없음/다른 버전)은 버려서 업데이트 후 새 영상을 받게 한다.
-const CELEBRATE_PATH_RE = /\/assets\/celebrate\/[^/]+\.(mp4|jpg)$/;
+const CELEBRATE_PATH_RE = /\/assets\/celebrate\/(?:female\/)?[^/]+\.(mp4|jpg)$/;
 
 function isCurrentCelebrateAsset(url) {
   try {
@@ -246,7 +276,7 @@ self.addEventListener('activate', (event) => {
 // 운동 완료 축하 영상: iOS Safari는 <video>에 Range 요청을 보내므로
 // 캐시된 전체 파일에서 잘라 206으로 응답해야 오프라인에서도 재생된다.
 function isCelebrateMedia(url) {
-  return url.origin === self.location.origin && /\/assets\/celebrate\/[^/]+\.mp4$/.test(url.pathname);
+  return url.origin === self.location.origin && /\/assets\/celebrate\/(?:female\/)?[^/]+\.mp4$/.test(url.pathname);
 }
 
 function parseRange(header, size) {

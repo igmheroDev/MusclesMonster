@@ -195,6 +195,37 @@ test('POINTS = scripts/sparkle/points.json, 마스크 파일 모두 있음', () 
   assert.ok(total < 600 * 1024, `assets ${total}`);
 });
 
+test('POINTS_FEMALE = scripts/sparkle/points-female.json, 여자 마스크 파일·SW 미리받기·크기', () => {
+  const pts = JSON.parse(fs.readFileSync(path.join(__dirname, 'scripts/sparkle/points-female.json'), 'utf8'));
+  assert.deepStrictEqual(F.POINTS_FEMALE, pts);
+  const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
+  let total = 0;
+  F.assetFiles().forEach((f) => {
+    const fp = path.join(__dirname, 'assets/celebrate/female/sparkle', f);
+    assert.ok(fs.existsSync(fp), f);
+    total += fs.statSync(fp).size;
+    assert.ok(sw.includes(`'./assets/celebrate/female/sparkle/${f}?v=${F.ASSET_VERSION}'`), `sw ${f}`);
+  });
+  assert.ok(total < 600 * 1024, `female assets ${total}`);
+  F.MASK_IDS.forEach((m) => assert.ok(F.POINTS_FEMALE[m] && F.POINTS_FEMALE[m].p.length, `female points ${m}`));
+});
+
+test('성별에 따라 에셋 경로·점 좌표가 바뀐다 (프로필 female만 여자 버전)', () => {
+  const mk = (g) => ({ getItem: () => JSON.stringify({ profile: g ? { gender: g } : {} }) });
+  const prev = global.localStorage;
+  global.localStorage = mk('female');
+  assert.strictEqual(F.profileIsFemale(), true);
+  global.localStorage = mk('male');
+  assert.strictEqual(F.profileIsFemale(), false);
+  global.localStorage = mk('other');
+  assert.strictEqual(F.profileIsFemale(), false);
+  if (prev === undefined) delete global.localStorage; else global.localStorage = prev;
+  // 기본(남자) 경로
+  assert.strictEqual(F.assetUrl('art.jpg'), `assets/celebrate/sparkle/art.jpg?v=${F.ASSET_VERSION}`);
+  // 여자 얼굴 금지 영역이 남자와 다르고, 라벨 배치가 여자 금지 영역을 피한다는 건 show() 후 확인 (Playwright)
+  assert.notDeepStrictEqual(F.POINTS_FEMALE._keepout, F.POINTS._keepout);
+});
+
 test('버전·서비스워커·lazyLoader 연결', () => {
   const sw = fs.readFileSync(path.join(__dirname, 'sw.js'), 'utf8');
   assert.strictEqual(F.ASSET_VERSION, V.CELEBRATE_ASSET_VERSION);

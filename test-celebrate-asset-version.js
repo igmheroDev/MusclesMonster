@@ -78,7 +78,7 @@ function loadSw(caches, fetchFn) {
 (async () => {
   const W = require('./workoutCelebrateVideo.js');
   const ver = W.CELEBRATE_ASSET_VERSION;
-  assert(ver === 'shoujo3', `모듈 버전 ${ver}`);
+  assert(ver === 'shoujo4', `모듈 버전 ${ver}`);
   assert(W.videoUrl('chest') === `assets/celebrate/chest.mp4?v=${ver}`, 'videoUrl');
   assert(W.posterUrl('chest') === `assets/celebrate/chest-poster.jpg?v=${ver}`, 'posterUrl');
 
@@ -86,13 +86,21 @@ function loadSw(caches, fetchFn) {
   const caches0 = makeCaches();
   const sw0 = loadSw(caches0, async () => new Response('x'));
   assert(sw0.CELEBRATE_ASSET_VERSION === ver, 'sw 버전 동기화');
-  assert(sw0.CACHE_NAME === 'recovr-cache-v116', `캐시 이름 ${sw0.CACHE_NAME}`);
+  assert(sw0.CACHE_NAME === 'recovr-cache-v117', `캐시 이름 ${sw0.CACHE_NAME}`);
   const versioned = new URL(`/assets/celebrate/chest.mp4?v=${ver}`, ORIGIN);
   const plain = new URL('/assets/celebrate/chest.mp4', ORIGIN);
   const oldVer = new URL('/assets/celebrate/chest.mp4?v=old0', ORIGIN);
   const posterV = new URL(`/assets/celebrate/chest-poster.jpg?v=${ver}`, ORIGIN);
   assert(sw0.isCelebrateMedia(versioned) && sw0.isCelebrateMedia(plain), 'mp4 경로(+쿼리)는 축하 영상 라우트');
   assert(sw0.isCurrentCelebrateAsset(versioned.href) && sw0.isCurrentCelebrateAsset(posterV.href), '현재 버전만 current');
+  // 여자 버전 경로(female/)도 같은 라우트·같은 버전 규칙
+  const fVer = new URL(`/assets/celebrate/female/chest.mp4?v=${ver}`, ORIGIN);
+  const fPoster = new URL(`/assets/celebrate/female/chest-poster.jpg?v=${ver}`, ORIGIN);
+  const fOld = new URL('/assets/celebrate/female/chest.mp4?v=old0', ORIGIN);
+  assert(sw0.isCelebrateMedia(fVer), 'female mp4 는 축하 영상 라우트(Range 206)');
+  assert(sw0.isCurrentCelebrateAsset(fVer.href) && sw0.isCurrentCelebrateAsset(fPoster.href), 'female 현재 버전 current');
+  assert(!sw0.isCurrentCelebrateAsset(fOld.href), 'female 구버전은 current 아님');
+  assert(W.videoUrl('chest', true) === `assets/celebrate/female/chest.mp4?v=${ver}`, 'female videoUrl');
   assert(!sw0.isCurrentCelebrateAsset(plain.href) && !sw0.isCurrentCelebrateAsset(oldVer.href), '구버전·무버전은 current 아님');
 
   // 1) 업데이트: 예전 캐시의 무버전 chest.mp4 는 새 캐시로 안 넘어가고, 새 URL은 네트워크에서 받는다
@@ -144,6 +152,13 @@ function loadSw(caches, fetchFn) {
   assert(res3.status === 206, `이전된 현재 버전은 Range 206 (status ${res3.status})`);
   assert(await res3.text() === FRESH.slice(0, 5), '이전된 본문');
   assert(net === 0, '현재 버전 캐시가 있으면 네트워크를 안 탄다');
+
+  // 4) female/ 영상도 Range 206 으로 응답
+  const caches4 = makeCaches();
+  const sw4 = loadSw(caches4, async () => new Response(FRESH, { status: 200, headers: { 'Content-Type': 'video/mp4' } }));
+  await sw4.handleCelebrateMedia(new Request(fVer.href));
+  const res4 = await sw4.handleCelebrateMedia(new Request(fVer.href, { headers: { Range: 'bytes=0-4' } }));
+  assert(res4.status === 206 && (await res4.text()) === FRESH.slice(0, 5), 'female 캐시 영상 Range 206');
 
   console.log('test-celebrate-asset-version.js: ok');
 })().catch((e) => { console.error(e); process.exit(1); });

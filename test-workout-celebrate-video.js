@@ -135,6 +135,28 @@ W.SCENE_ORDER.forEach((s) => {
   assert(W.videoUrl(s) === `assets/celebrate/${s}.mp4?v=${ver}`, 'videoUrl 버전 쿼리');
   assert(W.posterUrl(s) === `assets/celebrate/${s}-poster.jpg?v=${ver}`, 'posterUrl 버전 쿼리');
 });
+// 여자 버전: 파일 존재·크기·URL·SW 런타임 캐시(미리받기 안 함)·프로필 판별
+W.SCENE_ORDER.forEach((s) => {
+  ['.mp4', '-poster.jpg'].forEach((ext) => {
+    const rel = `assets/celebrate/female/${s}${ext}`;
+    assert(fs.existsSync(path.join(__dirname, rel)), `${rel} 존재`);
+    assert(!sw.includes(`'./${rel}'`), `sw ASSETS에 ${rel} 없음 — 런타임 캐시`);
+  });
+  assert(fs.statSync(path.join(__dirname, `assets/celebrate/female/${s}.mp4`)).size < 1024 * 1024, `${s} 여자 영상 1MB 미만`);
+  assert(W.videoUrl(s, true) === `assets/celebrate/female/${s}.mp4?v=${W.CELEBRATE_ASSET_VERSION}`, '여자 videoUrl');
+  assert(W.posterUrl(s, true) === `assets/celebrate/female/${s}-poster.jpg?v=${W.CELEBRATE_ASSET_VERSION}`, '여자 posterUrl');
+  assert(W.videoUrl(s, false) === `assets/celebrate/${s}.mp4?v=${W.CELEBRATE_ASSET_VERSION}`, '남자 videoUrl 그대로');
+});
+{
+  const mk = (g) => ({ getItem: () => JSON.stringify({ baseRecoveryHours: 48, profile: g ? { gender: g } : {} }) });
+  const prev = global.localStorage;
+  global.localStorage = mk('female'); assert(W.profileIsFemale() === true, 'female 프로필 → 여자 버전');
+  global.localStorage = mk('male'); assert(W.profileIsFemale() === false, 'male → 남자 버전');
+  global.localStorage = mk('other'); assert(W.profileIsFemale() === false, 'other → 남자(기존) 버전');
+  global.localStorage = mk(''); assert(W.profileIsFemale() === false, '성별 미입력 → 기존 버전');
+  global.localStorage = { getItem: () => '{bad json' }; assert(W.profileIsFemale() === false, '깨진 설정 → 기존 버전');
+  if (prev === undefined) delete global.localStorage; else global.localStorage = prev;
+}
 assert(sw.includes(`const CELEBRATE_ASSET_VERSION = '${W.CELEBRATE_ASSET_VERSION}'`), 'sw와 모듈의 영상 버전 문자열이 같다');
 assert(sw.includes('isCurrentCelebrateAsset') && sw.includes("searchParams.get('v')"), 'sw 이전은 현재 버전 쿼리만 옮긴다');
 assert(!/cache\.match\(\s*key\s*,\s*\{\s*ignoreSearch\s*:\s*true/.test(sw), '축하 영상 캐시 조회에 ignoreSearch 없음');
