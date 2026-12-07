@@ -97,7 +97,10 @@
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-  html, body { height: 100%; }
+  /* html만 뷰포트 높이로 둔다. body에 height:100%를 주면(box-sizing:border-box)
+     padding-bottom이 콘텐츠 끝이 아니라 첫 화면 안에 들어가, 홈 맨 아래
+     "부위별 회복 상태" 카드가 고정 하단 탭·홈 인디케이터에 가린다. */
+  html { height: 100%; }
 
   /* 모바일 당겨서 새로고침(pull-to-refresh) 방지 — PullRefreshGuard와 연동 */
   html, body {
@@ -109,7 +112,9 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-sans);
+    min-height: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px));
   }
 
