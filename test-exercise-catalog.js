@@ -94,7 +94,7 @@ ok(EP.getEquipmentType('내 맘대로 덤벨 데드리프트') === 'dumbbell', '
 
 // 6b. item 4: 추가 운동 검사
 const added = COMMON_EXERCISES.filter((n) => legacy.indexOf(n) === -1);
-ok(added.length >= 50 && added.length <= 80, `추가 운동 50~80개 (실제 ${added.length}개)`);
+ok(added.length >= 50 && added.length <= 160, `추가 운동 50~160개 (기존 79개 + 파나타·다른 브랜드 머신, 실제 ${added.length}개)`);
 const normName = (n) => String(n).toLowerCase().replace(/\s+/g, '');
 ok(new Set(COMMON_EXERCISES.map(normName)).size === COMMON_EXERCISES.length, '이름 중복 없음(띄어쓰기·대소문자 무시)');
 const legacySnap = JSON.parse(read('test-data-legacy-catalog.json'));
@@ -129,6 +129,44 @@ ok(sb2.__APP.getMusclesFromExerciseName('벤치 프레스')[0] === 'chest', '사
 const html = read('index.html');
 ok(html.indexOf('exerciseCatalog.js') !== -1 && html.indexOf('exerciseCatalog.js') < html.indexOf('src="app.js"'), 'index.html에서 app.js보다 먼저 불러옴');
 ok(read('sw.js').split('exerciseCatalog.js').length - 1 >= 2, 'sw.js 미리 받기 + 네트워크 우선 목록에 포함');
+
+// 9. 파나타(Panatta) 머신: 실제 제품 이름 + 검색(브랜드·영문·별칭) + 부위 매핑
+const hasBrand = (n, b) => (Catalog.getBrand(n) || '').split('·').indexOf(b) !== -1;
+const panatta = COMMON_EXERCISES.filter((n) => hasBrand(n, '파나타'));
+ok(panatta.length >= 40, `파나타 머신 40개 이상 (실제 ${panatta.length}개)`);
+ok(COMMON_EXERCISES.filter((n) => Catalog.getBrand(n)).every((n) => Catalog.get(n).equipment === 'machine' && Catalog.get(n).en), '브랜드 머신은 전부 도구=머신 + 영문 이름 있음');
+ok(panatta.every((n) => EP.getEquipmentType(n) === 'machine'), '도구 필터 "머신"에 파나타 머신 전부 나옴');
+ok(panatta.every((n) => EP.getPrimaryCategory(n) !== 'all'), '파나타 머신은 전부 부위 분류가 있음');
+function search(q) { return EP.getCatalog().filter((it) => EP.matchesSearch(it.name, q)).map((it) => it.name); }
+ok(search('하이로우').includes('슈퍼 하이로우') && search('하이로우').includes('하이로우 머신'), '"하이로우" 검색 → 슈퍼 하이로우 + 기존 하이로우 머신');
+ok(search('슈퍼하이로우').includes('슈퍼 하이로우') && search('슈퍼 하이 로우').includes('슈퍼 하이로우'), '"슈퍼하이로우"/"슈퍼 하이 로우" 검색');
+ok(search('super high row').includes('슈퍼 하이로우') && search('Super High Row').includes('슈퍼 하이로우'), '영문 이름으로 검색');
+ok(search('파나타').length === panatta.length && search('panatta').length === panatta.length, '"파나타"/"panatta" 검색 → 파나타 머신 전부');
+ok(search('슈퍼 랫 머신').includes('슈퍼 랫 풀다운 서큘러'), '별칭 "슈퍼 랫 머신" 검색');
+ok(search('ㅅㅍㅎㅇㄹㅇ').includes('슈퍼 하이로우'), '초성 검색 "ㅅㅍㅎㅇㄹㅇ" → 슈퍼 하이로우');
+// 같은 이름·동작을 일반 운동과 중복해서 넣지 않음 (이름 겹침 없음은 위에서 검사, 대표 일반 운동은 그대로)
+['하이로우 머신', '핵 스쿼트', '레그프레스', '체스트 프레스 머신', '숄더 프레스 머신', '시티드 카프레이즈', '딥 머신'].forEach((n) => ok(!Catalog.getBrand(n) && COMMON_EXERCISES.indexOf(n) !== -1, `일반 운동 '${n}'은 그대로 유지`));
+// 부위 매핑
+const sh = sb.__EM.getStimulation('슈퍼 하이로우');
+ok(muscles('슈퍼 하이로우')[0] === 'back' && sh.back === 3 && sh.biceps === 2 && sh.shoulder === 1 && !sh.chest, '슈퍼 하이로우 → 등(주) + 이두·어깨(보조), 가슴 없음');
+ok(muscles('슈퍼 레그 프레스 45°')[0] === 'quads' && sb.__EM.getStimulation('슈퍼 레그 프레스 45°').hamstrings === 2, '슈퍼 레그 프레스 → 대퇴사두 + 둔근/햄스트링');
+ok(muscles('토탈 프레스').join() === 'chest,shoulder,triceps', '토탈 프레스 → 가슴 + 어깨·삼두 (파나타 표기 대로)');
+ok(muscles('슈퍼 풀오버 머신').join() === 'back,chest', '슈퍼 풀오버 머신 → 등 + 가슴');
+
+// 10. 다른 브랜드(해머스트렝스·테크노짐·라이프피트니스·매트릭스·사이벡스·짐80·노틸러스·드랙스·뉴텍): 같은 동작은 한 항목, 브랜드 이름으로 검색
+const others = COMMON_EXERCISES.filter((n) => Catalog.getBrand(n) && !hasBrand(n, '파나타'));
+ok(others.length >= 8, `파나타 외 브랜드 전용 머신 8개 이상 (실제 ${others.length}개)`);
+ok(search('해머스트렝스').includes('인클라인 체스트 프레스 머신') && search('해머스트렝스').includes('D.Y. 로우') && search('hammer strength').includes('체스트 프레스 머신'), '"해머스트렝스" 검색 → 전용 머신 + 같은 동작의 일반 운동');
+ok(search('technogym').includes('숄더 프레스 머신') && search('테크노짐').includes('랫 풀다운') && search('라이프피트니스').includes('머신 로우'), '브랜드(테크노짐·라이프피트니스)로 일반 머신 운동 검색');
+ok(search('iso-lateral row').includes('머신 로우') && search('아이소래터럴 로우').includes('머신 로우') && search('iso-lateral high row').includes('하이로우 컨버전트'), '모델 이름(Iso-Lateral Row/High Row) 검색');
+ok(search('사이벡스').includes('티바 로우 머신') && search('드랙스').includes('바이킹 프레스') && search('뉴텍').includes('벨트 스쿼트') && search('짐80').includes('슈퍼 풀오버 머신') && search('매트릭스').includes('스쿼트 런지 머신') && search('노틸러스').includes('로어 백 머신'), '사이벡스·드랙스·뉴텍·짐80·매트릭스·노틸러스 검색');
+ok(search('파나타').includes('티바 로우 머신') && search('파나타').length === panatta.length, '여러 브랜드가 만드는 머신도 "파나타"로 검색됨');
+// 일반 운동의 데이터(도구·부위)는 검색 별칭을 넣어도 바뀌지 않음
+ok(Catalog.get('체스트 프레스 머신').brand === undefined && JSON.stringify(Catalog.get('체스트 프레스 머신')) === JSON.stringify(legacySnap['체스트 프레스 머신']), '일반 운동 데이터는 그대로 (검색 별칭은 별도 표)');
+const cp = sb.__EM.getStimulation('인클라인 체스트 프레스 머신');
+ok(muscles('인클라인 체스트 프레스 머신')[0] === 'chest' && cp.chest === 3 && cp.shoulder === 2 && cp.triceps === 2, '인클라인 체스트 프레스 머신 → 가슴 + 어깨·삼두');
+ok(muscles('D.Y. 로우')[0] === 'back' && sb.__EM.getStimulation('D.Y. 로우').biceps === 2, 'D.Y. 로우 → 등 + 이두');
+ok(muscles('체스트 백 콤보 머신').join() === 'chest,back', '체스트 백 콤보 머신 → 가슴 + 등');
 
 if (failed) { console.log(`=== 최종: ${failed} FAILED ✗ ===`); process.exit(1); }
 console.log('=== 최종: ALL PASSED ✓ ===');

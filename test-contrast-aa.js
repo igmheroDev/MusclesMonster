@@ -66,7 +66,7 @@ ok(!joined.includes('#6b6b85') && !html.includes('#4a4a5e'), '옛 다크 회색(
 ok(!html.includes('#8a8aa0') && !html.includes('#b5b5c5'), '옛 라이트 회색을 CSS 변수에서 제거');
 ok((read('bodyMap3d.js') + read('bodyMapLive.js') + read('workoutCompleteMap.js') + read('celebrateFx.js')).includes('var(--muted, #8a8aa4)'), '모듈 폴백 색도 새 다크 muted');
 
-ok(/recovr-cache-v114/.test(read('sw.js')), 'SW 캐시 v109');
+ok(/recovr-cache-v115/.test(read('sw.js')), 'SW 캐시 v109');
 
 if (failures) { console.log(`=== 최종: ${failures} FAILED ✗ ===`); process.exit(1); }
 console.log('=== 최종: ALL PASSED ✓ ===');

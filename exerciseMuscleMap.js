@@ -269,6 +269,85 @@ const ExerciseMuscleMap = (() => {
     '버드독': { core: 3, hamstrings: 1, back: 1 },
     '랜드마인 로테이션': { core: 3, shoulder: 1 },
 
+    // ── 파나타(Panatta) 머신 ──
+
+    // 파나타 · 등
+    '슈퍼 하이로우': { back: 3, biceps: 2, shoulder: 1 },
+    '슈퍼 파워 로우': { back: 3, biceps: 2 },
+    '슈퍼 로우 로우': { back: 3, biceps: 2 },
+    '슈퍼 로잉 머신': { back: 3, biceps: 2 },
+    '슈퍼 랫 풀다운 컨버전트': { back: 3, biceps: 2, forearms: 1 },
+    '슈퍼 랫 풀다운 서큘러': { back: 3, biceps: 2, forearms: 1 },
+    '슈퍼 도르시 바': { back: 3, shoulder: 2, biceps: 1 },
+    '슈퍼 슈러그 머신': { back: 3, shoulder: 1 },
+    '슈퍼 풀오버 머신': { back: 3, chest: 2, core: 1 },
+    '토탈 백': { back: 3, biceps: 2, shoulder: 1 },
+    '로어 백 머신': { back: 3, hamstrings: 1 },
+    '랫 풀다운 서큘러': { back: 3, biceps: 2, forearms: 1 },
+    '랫 풀다운 컨버전트': { back: 3, biceps: 2, forearms: 1 },
+    '하이로우 컨버전트': { back: 3, biceps: 2 },
+    '로잉 머신 서큘러': { back: 3, biceps: 2 },
+
+    // 파나타 · 가슴
+    '슈퍼 인클라인 벤치 프레스': { chest: 3, shoulder: 2, triceps: 2 },
+    '슈퍼 호리즌탈 벤치 프레스': { chest: 3, triceps: 2, shoulder: 2 },
+    '슈퍼 인클라인 체스트 프레스': { chest: 3, shoulder: 2, triceps: 2 },
+    '슈퍼 버티컬 체스트 프레스': { chest: 3, triceps: 2, shoulder: 1 },
+    '슈퍼 디클라인 체스트 프레스': { chest: 3, triceps: 2, shoulder: 1 },
+    '슈퍼 미들 체스트 플라이 머신': { chest: 3, shoulder: 1 },
+    '슈퍼 어퍼 체스트 플라이 머신': { chest: 3, shoulder: 2 },
+    '슈퍼 로어 체스트 플라이 머신': { chest: 3, shoulder: 1 },
+    '토탈 프레스': { chest: 3, shoulder: 2, triceps: 2 },
+
+    // 파나타 · 어깨
+    '슈퍼 델토이드 프레스': { shoulder: 3, triceps: 2, chest: 1 },
+    '슈퍼 펙 백': { shoulder: 3, chest: 2, back: 1 },
+    '바이킹 프레스': { shoulder: 3, triceps: 2, chest: 1, core: 1 },
+
+    // 파나타 · 삼두
+    '슈퍼 프렌치 프레스 머신': { triceps: 3, shoulder: 1 },
+
+    // 파나타 · 대퇴사두
+    '슈퍼 레그 프레스 45°': { quads: 3, hamstrings: 2 },
+    '슈퍼 버티컬 레그 프레스': { quads: 3, hamstrings: 2 },
+    '슈퍼 레그 프레스 브릿지': { quads: 3, hamstrings: 2 },
+    '슈퍼 펜듈럼 스쿼트': { quads: 3, hamstrings: 2, core: 1 },
+    '벨트 스쿼트': { quads: 3, hamstrings: 2, core: 1 },
+    '슈퍼 스쿼트 머신': { quads: 3, hamstrings: 2, core: 1 },
+    '슈퍼 파워 스쿼트': { quads: 3, hamstrings: 2, core: 1 },
+    '슈퍼 핵 스쿼트': { quads: 3, hamstrings: 2 },
+    '파워 러너': { quads: 3, hamstrings: 2, calves: 2, core: 1 },
+
+    // 파나타 · 둔근/햄스트링
+    '마스터 글루트 머신': { hamstrings: 3 },
+    '멀티 힙 머신': { hamstrings: 3, adductors: 2 },
+    '리버스 하이퍼익스텐션': { hamstrings: 3, back: 2, core: 1 },
+    '니링 레그 컬': { hamstrings: 3 },
+    '스탠딩 레그 컬 머신': { hamstrings: 3 },
+
+    // 파나타 · 내전/외전근
+    '스탠딩 어브덕터 머신': { adductors: 3, hamstrings: 2 },
+
+    // 파나타 · 종아리
+    '슈퍼 카프 핵': { calves: 3 },
+    '바이킹 카프레이즈': { calves: 3 },
+
+    // 파나타 · 코어
+    '어브도미널 크런치 머신': { core: 3 },
+    '토션 머신': { core: 3 },
+
+
+    // ── 다른 브랜드 머신 ──
+    '인클라인 체스트 프레스 머신': { chest: 3, shoulder: 2, triceps: 2 },
+    '디클라인 체스트 프레스 머신': { chest: 3, triceps: 2, shoulder: 1 },
+    '체스트 백 콤보 머신': { chest: 3, back: 2, biceps: 1, triceps: 1 },
+    'D.Y. 로우': { back: 3, biceps: 2, shoulder: 1 },
+    '티바 로우 머신': { back: 3, biceps: 2, core: 1 },
+    '스탠딩 래터럴 레이즈 머신': { shoulder: 3 },
+    '브이 스쿼트 머신': { quads: 3, hamstrings: 2, core: 1 },
+    '스쿼트 프레스 머신': { quads: 3, hamstrings: 2, core: 1 },
+    '스쿼트 런지 머신': { quads: 3, hamstrings: 2, core: 1 },
+
     // 유산소(러닝·사이클 등)·스트레칭/모빌리티·배틀로프(유산소)는
     // 근육 회복 계산에서 제외하는 활동이라 의도적으로 자극 프로필을 두지 않음.
   };
