@@ -8,6 +8,9 @@
 // - 근력 부위·유산소가 없고 스트레칭/모빌리티(muscle: 'mobility')를 했으면: 스트레칭 장면
 //   (우선순위: 근력 부위 > 유산소 > 스트레칭)
 // - 아무것도 없으면: 건너뜀
+// - 하이라이트 릴레이: 근력 부위 장면이 2개 이상이면 단일 영상 대신, 상위 최대 4부위의 각 영상에서
+//   고른 1초 구간을 "팡! 팡!" 줌인 컷으로 이어 재생한다 (<video> 2개 더블 버퍼, 미리 시작 위치로 이동).
+//   유산소·스트레칭은 릴레이에 끼지 않고 칩으로만 남는다. 끝에 "오늘 N부위 완료!" 후 근육 반짝으로 이어진다.
 // 오버레이: 왼쪽 칼럼에 완료 횟수 제목, 세션 통계, 최고 성장 한 줄,
 // 하단 왼쪽에 오늘 운동한 모든 부위의 성장/자극 칩.
 // 기존 운동 완료 요약(WorkoutCompleteMap)은 그대로 아래에 뜨고,
@@ -69,6 +72,59 @@ const WorkoutCelebrateVideo = (() => {
   SCENE_ORDER.forEach((scene) => {
     (SCENES[scene].muscles || []).forEach((m) => { MUSCLE_TO_SCENE[m] = scene; });
   });
+
+  // ------------------------------------------------------------
+  // 하이라이트 릴레이: 구간 표 + 선택 (순수 함수 — 테스트 대상)
+  // 각 부위 영상(4초, 24fps)에서 가장 재밌는 약 1초 구간의 시작 프레임.
+  // 시작 장면(준비 동작)과 끝의 겹침 전환(크로스페이드, 약 56~66프레임)은 피했다.
+  // ------------------------------------------------------------
+  const RELAY_FPS = 24;
+  const RELAY_MAX = 4;            // 한 번에 최대 4부위
+  const RELAY_SEG_MS = 1000;      // 부위당 1초
+  const RELAY_STALL_MS = 1500;    // 다음 영상 준비가 이보다 늦으면 그 부위는 건너뜀
+  const RELAY_END_MS = 1200;      // "오늘 N부위 완료!" 카드
+  const RELAY_ZOOM = 1.12;        // 컷마다 1.0 → 1.12 (약 0.25초)
+  const RELAY_POP_OPACITY = 0.22; // 하얀 팝 최대 불투명도 (한 번, 깜빡임 없음)
+  const RELAY_START_FRAMES = {
+    male: {
+      chest: 31, shoulder: 31, biceps: 31, triceps: 35, forearms: 31,
+      lats: 24, traps: 34, lower_back: 31, abs: 31, obliques: 31,
+      quads: 27, adductors: 32, glutes: 34, hamstrings: 31, calves: 15,
+    },
+    female: {
+      chest: 27, shoulder: 30, biceps: 30, triceps: 30, forearms: 30,
+      lats: 24, traps: 30, lower_back: 30, abs: 30, obliques: 30,
+      quads: 27, adductors: 30, glutes: 30, hamstrings: 30, calves: 24,
+    },
+  };
+  const RELAY_SCENES = SCENE_ORDER.filter((sc) => sc !== 'cardio' && sc !== 'mobility');
+
+  function relayStartSec(scene, female) {
+    const f = (female ? RELAY_START_FRAMES.female : RELAY_START_FRAMES.male)[scene];
+    return Number.isFinite(f) ? f / RELAY_FPS : null;
+  }
+
+  // pick(+items) → 릴레이 계획 | null (null 이면 기존 단일 영상)
+  // 근력 부위 장면(유산소·스트레칭 제외)이 2개 이상일 때만. 순서: 대표 장면 먼저, 이어서 items 순서(성장률 → 자극량).
+  function relayPlan(pick, opts) {
+    if (!pick) return null;
+    const o = opts || {};
+    const max = Math.max(2, Math.min(RELAY_MAX, parseInt(o.max, 10) || RELAY_MAX));
+    const seen = {};
+    const list = [];
+    const add = (scene) => {
+      if (!scene || RELAY_SCENES.indexOf(scene) < 0 || seen[scene]) return;
+      seen[scene] = true;
+      list.push(scene);
+    };
+    add(pick.scene);
+    ((pick.items) || []).forEach((it) => { if (it) add(it.scene); });
+    if (list.length < 2) return null;
+    return {
+      scenes: list.slice(0, max).map((scene) => ({ scene, label: SCENES[scene].label })),
+      total: list.length,
+    };
+  }
 
   const STAT_ICONS = {
     volume: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M1.5 6h2v4h-2V6zm11 0h2v4h-2V6zM4.5 4.5h7v7h-7v-7z"/></svg>',
@@ -675,6 +731,38 @@ const WorkoutCelebrateVideo = (() => {
         pointer-events: auto;
       }
       #${OVERLAY_ID} .wcv-ok[hidden], #${OVERLAY_ID} .wcv-media[hidden] { display: none; }
+      /* 하이라이트 릴레이: 영상 2개를 겹쳐 두고 1초마다 위로 올린다 */
+      #${OVERLAY_ID} .wcv-relay-video { z-index: 1; transform-origin: 50% 46%; }
+      #${OVERLAY_ID} .wcv-relay-video.wcv-relay-front { z-index: 2; }
+      #${OVERLAY_ID} .wcv-relay-video.wcv-relay-zoom { animation: wcv-relay-zoom .25s cubic-bezier(.16,.84,.3,1) forwards; }
+      @keyframes wcv-relay-zoom { from { transform: scale(1); } to { transform: scale(${RELAY_ZOOM}); } }
+      #${OVERLAY_ID}.wcv-relay .wcv-shade { z-index: 3; opacity: 0; transition: opacity .4s ease; }
+      #${OVERLAY_ID}.wcv-relay.wcv-text-on .wcv-shade { opacity: 1; }
+      #${OVERLAY_ID}.wcv-relay .wcv-confetti, #${OVERLAY_ID}.wcv-relay .wcv-text { z-index: 5; }
+      #${OVERLAY_ID} .wcv-relay-pop {
+        position: absolute; inset: 0; z-index: 4; pointer-events: none; background: #fff; opacity: 0;
+      }
+      #${OVERLAY_ID} .wcv-relay-pop.go { animation: wcv-relay-pop .18s ease-out forwards; }
+      @keyframes wcv-relay-pop { from { opacity: ${RELAY_POP_OPACITY}; } to { opacity: 0; } }
+      #${OVERLAY_ID} .wcv-relay-label {
+        position: absolute; left: 50%; z-index: 5; pointer-events: none; opacity: 0;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 128px);
+        transform: translateX(-50%);
+        padding: 8px 24px; border-radius: 999px; white-space: nowrap;
+        font-size: clamp(24px, 7.4vw, 32px); font-weight: 900; letter-spacing: -.02em; line-height: 1.2;
+        color: #fff; text-shadow: 0 1px 0 rgba(160,30,90,.55);
+        background: linear-gradient(135deg, #ff6fae, #ff9a5c);
+        border: 3px solid rgba(255,255,255,.95);
+        box-shadow: 0 6px 18px rgba(224,64,127,.45);
+      }
+      #${OVERLAY_ID} .wcv-relay-label.go { animation: wcv-relay-label .32s cubic-bezier(.2,1.4,.4,1) forwards; }
+      @keyframes wcv-relay-label {
+        0% { opacity: 0; transform: translateX(-50%) scale(.6); }
+        60% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+        100% { opacity: 1; transform: translateX(-50%) scale(1); }
+      }
+      #${OVERLAY_ID} .wcv-skip { z-index: 6; }
+      #${OVERLAY_ID} .wcv-ok { z-index: 6; }
       #${OVERLAY_ID}.wcv-reduced .wcv-fade,
       #${OVERLAY_ID}.wcv-reduced .wcv-text {
         transition: none; opacity: 1; transform: none;
@@ -682,6 +770,9 @@ const WorkoutCelebrateVideo = (() => {
       @media (prefers-reduced-motion: reduce) {
         #${OVERLAY_ID} .wcv-text, #${OVERLAY_ID} .wcv-fade { transition: none; }
         #${OVERLAY_ID} .wcv-confetti-piece { animation: none; display: none; }
+        #${OVERLAY_ID} .wcv-relay-video.wcv-relay-zoom { animation: none; }
+        #${OVERLAY_ID} .wcv-relay-pop.go { animation: none; opacity: 0; }
+        #${OVERLAY_ID} .wcv-relay-label.go { animation: none; opacity: 1; }
       }
     `;
     document.head.appendChild(style);
@@ -706,7 +797,7 @@ const WorkoutCelebrateVideo = (() => {
   // 잠깐 사라지게 한다 → 두 화면 사이에 홈 화면이 한 프레임도 비치지 않는다.
   function hide(reason) {
     if (!active) return false;
-    const { overlay, video, onKey, pick, source } = active;
+    const { overlay, video, videos, onKey, pick, source } = active;
     clearTimers();
     document.removeEventListener('keydown', onKey, true);
     active = null;
@@ -723,7 +814,7 @@ const WorkoutCelebrateVideo = (() => {
       } catch (e) { handoff = false; }
     }
     const cleanup = () => {
-      stopVideo(video);
+      (videos && videos.length ? videos : [video]).forEach(stopVideo);
       if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
     };
     if (handoff && overlay && overlay.parentNode) {
@@ -759,6 +850,7 @@ const WorkoutCelebrateVideo = (() => {
     active.textShown = true;
     const t = active.overlay.querySelector('.wcv-text');
     if (t) t.classList.add('show');
+    active.overlay.classList.add('wcv-text-on');
     if (!active.posterMode) burstConfetti(active.overlay);
   }
 
@@ -812,6 +904,161 @@ const WorkoutCelebrateVideo = (() => {
       </div>`;
   }
 
+  // ------------------------------------------------------------
+  // 하이라이트 릴레이 재생 (더블 버퍼)
+  // 슬롯 2개: i번째 부위는 slots[i % 2]. 한 부위가 재생되는 동안 다음 부위를 다른 슬롯에 미리 불러
+  // 시작 위치로 이동(seek)해 둔다 → 1초마다 위로 올리고 재생만 하면 된다.
+  // 준비가 1.5초 넘게 안 되거나 오류면 그 부위는 건너뛰고, 하나도 못 틀면 단일 영상으로 되돌린다.
+  // ------------------------------------------------------------
+  function relayPrepare(R, slot, idx) {
+    const part = R.parts[idx];
+    const el = slot.el;
+    slot.idx = idx;
+    slot.ready = false;
+    slot.failed = false;
+    slot.start = relayStartSec(part.scene, R.female);
+    try { el.pause(); } catch (e) { /* ignore */ }
+    el.classList.remove('wcv-relay-zoom');
+    el.dataset.scene = part.scene;
+    el.poster = posterUrl(part.scene, R.female);
+    el.src = videoUrl(part.scene, R.female);
+    try { el.load(); } catch (e) { /* ignore */ }
+  }
+
+  function relayBindSlot(slot) {
+    const el = slot.el;
+    el.addEventListener('loadedmetadata', () => {
+      if (slot.idx < 0) return;
+      try { el.currentTime = slot.start; } catch (e) { /* ignore */ }
+    });
+    const mark = () => {
+      if (slot.idx < 0 || slot.failed || el.seeking || el.readyState < 2) return;
+      if (Math.abs(el.currentTime - slot.start) < 0.15) slot.ready = true;
+    };
+    ['seeked', 'canplay', 'loadeddata'].forEach((ev) => el.addEventListener(ev, mark));
+    el.addEventListener('error', () => { if (slot.idx >= 0) slot.failed = true; });
+  }
+
+  function relayRestart(el, cls) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth; // 애니메이션 다시 시작
+    el.classList.add(cls);
+  }
+
+  function relayAlive(R, token) {
+    return !!active && active.relay === R && (token == null || R.token === token);
+  }
+
+  function relayAdvance(i) {
+    const A = active;
+    if (!A || !A.relay) return;
+    const R = A.relay;
+    const token = ++R.token;
+    if (i >= R.parts.length) { relayFinish(R); return; }
+    const slot = R.slots[i % 2];
+    if (slot.idx !== i) relayPrepare(R, slot, i);
+    const t0 = Date.now();
+    const poll = () => {
+      if (!relayAlive(R, token)) return;
+      if (slot.failed || (!slot.ready && Date.now() - t0 >= RELAY_STALL_MS)) {
+        relayAdvance(i + 1); // 이 부위는 건너뜀
+        return;
+      }
+      if (!slot.ready) { A.timers.push(window.setTimeout(poll, 40)); return; }
+      relayPlay(R, slot, i, token, Date.now() - t0);
+    };
+    poll();
+  }
+
+  function relayPlay(R, slot, i, token, waitedMs) {
+    const A = active;
+    const part = R.parts[i];
+    const el = slot.el;
+    R.slots.forEach((sl) => sl.el.classList.toggle('wcv-relay-front', sl === slot));
+    relayRestart(el, 'wcv-relay-zoom');
+    relayRestart(R.popEl, 'go');
+    R.labelEl.classList.remove('done');
+    R.labelEl.textContent = part.label + '!';
+    relayRestart(R.labelEl, 'go');
+    A.overlay.dataset.scene = part.scene;
+    R.shown.push(part.scene);
+    R.marks.push({ scene: part.scene, t: Date.now(), waited: waitedMs || 0 });
+    let p = null;
+    try { p = el.play(); } catch (e) { p = Promise.reject(e); }
+    if (p && typeof p.then === 'function') {
+      p.then(() => { if (relayAlive(R)) R.played += 1; }, () => {
+        if (relayAlive(R, token)) relayAdvance(i + 1);
+      });
+    } else {
+      R.played += 1;
+    }
+    // 다음 부위를 다른 슬롯에 미리 준비
+    if (i + 1 < R.parts.length) {
+      const ns = R.slots[(i + 1) % 2];
+      if (ns.idx !== i + 1) relayPrepare(R, ns, i + 1);
+    }
+    // 컷 간격이 늦게 쌓이지 않게 시작 시각 기준으로 맞춘다 (멈춤으로 250ms 넘게 늦으면 기준을 다시 잡음)
+    const now = Date.now();
+    const cursor = (R.cursor == null) ? now : ((now - (R.cursor + RELAY_SEG_MS) > 250) ? now : R.cursor + RELAY_SEG_MS);
+    R.cursor = cursor;
+    A.timers.push(window.setTimeout(() => {
+      if (!relayAlive(R, token)) return;
+      try { el.pause(); } catch (e) { /* ignore */ }
+      relayAdvance(i + 1);
+    }, Math.max(200, cursor + RELAY_SEG_MS - now)));
+  }
+
+  function relayFallback(R) {
+    const A = active;
+    if (!A) return;
+    const { pick, source } = A;
+    hide('replace');
+    show(pick, { source, force: true, relay: false, gender: R.female ? 'female' : 'male' });
+  }
+
+  function relayFinish(R) {
+    const A = active;
+    if (!A || A.relay !== R) return;
+    if (R.played === 0) { relayFallback(R); return; }
+    R.marks.push({ scene: 'end', t: Date.now() });
+    A.overlay.classList.add('wcv-relay-end');
+    R.labelEl.classList.add('done');
+    R.labelEl.textContent = '오늘 ' + R.total + '부위 완료!';
+    relayRestart(R.labelEl, 'go');
+    showText();
+    A.timers.push(window.setTimeout(() => hide('ended'), RELAY_END_MS));
+  }
+
+  function startRelay(plan, female) {
+    const A = active;
+    const overlay = A.overlay;
+    const els = Array.prototype.slice.call(overlay.querySelectorAll('.wcv-relay-video'));
+    const R = {
+      parts: plan.scenes,
+      total: plan.total,
+      female,
+      token: 0,
+      cursor: null,
+      played: 0,
+      shown: [],
+      marks: [],
+      slots: els.map((el) => ({ el, idx: -1, ready: false, failed: false, start: 0 })),
+      popEl: overlay.querySelector('.wcv-relay-pop'),
+      labelEl: overlay.querySelector('.wcv-relay-label'),
+    };
+    els.forEach((el) => {
+      el.muted = true;
+      el.defaultMuted = true;
+      el.playsInline = true;
+    });
+    R.slots.forEach(relayBindSlot);
+    A.relay = R;
+    A.videos = els;
+    window.__wcvRelay = R; // 디버그/검증용 (읽기 전용으로만 쓴다)
+    relayAdvance(0);
+  }
+
   // pick: { scene, label, pct, items?, stats? } — 디버그/수동 호출도 가능
   function show(pick, options) {
     if (typeof document === 'undefined' || !pick || !SCENES[pick.scene]) return false;
@@ -838,13 +1085,28 @@ const WorkoutCelebrateVideo = (() => {
     overlay.dataset.scene = scene;
     overlay.style.setProperty('--wcv-color', color);
     if (reduced) overlay.classList.add('wcv-reduced');
-    overlay.innerHTML = `
+    // 근력 부위 2개 이상 → 하이라이트 릴레이 (움직임 줄이기이거나 o.relay === false 면 기존 단일 영상/포스터)
+    const plan = (!reduced && o.relay !== false) ? relayPlan(pick) : null;
+    if (plan) {
+      overlay.classList.add('wcv-relay');
+      overlay.innerHTML = `
+      <img class="wcv-media wcv-poster" src="${posterUrl(scene)}" alt="" hidden>
+      <video class="wcv-media wcv-video wcv-relay-video" data-slot="0" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+      <video class="wcv-media wcv-video wcv-relay-video" data-slot="1" muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video>
+      <div class="wcv-relay-pop" aria-hidden="true"></div>
+      ${renderPanel(copy)}
+      <div class="wcv-relay-label" aria-live="polite"></div>
+      <button type="button" class="wcv-skip" data-wcv-close>건너뛰기</button>
+      <button type="button" class="wcv-ok" data-wcv-close hidden>확인</button>`;
+    } else {
+      overlay.innerHTML = `
       <img class="wcv-media wcv-poster" src="${posterUrl(scene)}" alt="" hidden>
       <video class="wcv-media wcv-video" muted playsinline webkit-playsinline preload="auto"
         poster="${posterUrl(scene)}" disablepictureinpicture></video>
       ${renderPanel(copy)}
       <button type="button" class="wcv-skip" data-wcv-close>건너뛰기</button>
       <button type="button" class="wcv-ok" data-wcv-close hidden>확인</button>`;
+    }
 
     const video = overlay.querySelector('video');
     // 오프라인 등으로 포스터도 못 받으면 깨진 이미지 아이콘 대신 어두운 배경+문구만 보인다
@@ -862,6 +1124,11 @@ const WorkoutCelebrateVideo = (() => {
     document.body.appendChild(overlay);
     // 다음 프레임에 페이드인
     window.requestAnimationFrame(() => { if (active && active.overlay === overlay) overlay.classList.add('show'); });
+
+    if (plan) {
+      startRelay(plan, variantFemale);
+      return true;
+    }
 
     if (reduced) {
       showPosterMode();
@@ -1000,6 +1267,15 @@ const WorkoutCelebrateVideo = (() => {
     getCardioMinutes,
     hasMobilityWork,
     handleSaved,
+    relayPlan,
+    relayStartSec,
+    RELAY_START_FRAMES,
+    RELAY_SCENES,
+    RELAY_MAX,
+    RELAY_FPS,
+    RELAY_SEG_MS,
+    RELAY_STALL_MS,
+    RELAY_END_MS,
     SCENES,
     SCENE_ORDER,
     MUSCLE_TO_SCENE,
