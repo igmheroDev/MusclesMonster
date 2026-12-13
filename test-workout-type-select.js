@@ -30,7 +30,7 @@ assert(/data-type="upper"/.test(body) && /class="type-btn selected upper" data-t
 
 assert(app.includes("document.querySelectorAll('.type-toggle .type-btn[data-type]')"), 'selectType은 운동 종류 버튼만 대상으로 함');
 assert(draft.includes("document.querySelector('.type-toggle .type-btn.selected[data-type]')"), '초안 종류 읽기는 운동 종류 버튼만 대상으로 함');
-assert(sw.includes('recovr-cache-v118'), 'SW cache v118');
+assert(sw.includes('recovr-cache-v119'), 'SW cache v118');
 const runSave = app.slice(app.indexOf('const runSave = () => {'), app.indexOf('const runSave = () => {') + 600);
 assert(runSave.includes('if (!isModalOpen()) return;'), '예약된 자동 저장은 창이 닫힌 뒤 실행되지 않음 (저장 후 진행 중 기록 되살아남 방지)');
 const saveFn = app.slice(app.indexOf('function saveWorkout() {'), app.indexOf('function saveWorkout() {') + 4000);
