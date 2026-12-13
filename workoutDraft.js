@@ -113,7 +113,7 @@ const WorkoutDraft = (() => {
 
   function selectedTypeFromDom() {
     if (typeof document === 'undefined') return 'upper';
-    const btn = document.querySelector('.type-btn.selected');
+    const btn = document.querySelector('.type-toggle .type-btn.selected[data-type]');
     return (btn && btn.dataset && btn.dataset.type) || (typeof selectedType !== 'undefined' ? selectedType : 'upper');
   }
 

@@ -2273,6 +2273,9 @@ function saveWorkoutProgress(immediate) {
   if (!isModalOpen()) return;
 
   const runSave = () => {
+    // 예약된 자동 저장이 저장 완료로 창이 닫힌 뒤에 실행되면 '진행 중' 임시 기록이 다시 생겨
+    // 다음에 열 때 "작성 중이던 운동"이 되살아난다. 창이 닫혀 있으면 저장하지 않는다.
+    if (!isModalOpen()) return;
     try {
       const exercises = extractExercisesFromForm();
       const hasContent = exercises.some(ex => ex.name && ex.name.trim());
@@ -2629,7 +2632,7 @@ function cancelWorkoutDraft() {
 
 function selectType(type) {
   selectedType = type;
-  document.querySelectorAll('.type-btn').forEach(btn => {
+  document.querySelectorAll('.type-toggle .type-btn[data-type]').forEach(btn => {
     btn.classList.remove('selected');
     if (btn.dataset.type === type) btn.classList.add('selected');
   });
@@ -3016,6 +3019,8 @@ function saveWorkout() {
   }
   editingIndex = null;
   activeSessionId = null;
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
   clearDraft();
 
   closeModal({ saved: true });
