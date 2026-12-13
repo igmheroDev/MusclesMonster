@@ -5,6 +5,8 @@
 // - 성장 데이터: MuscleGrowthTracker.computeMuscleGrowth (읽기 전용)
 // - 성장 데이터 없으면: 이번 세션에서 가장 많이 자극한 개별 부위
 // - 근력 부위가 없고 유산소 분이 있으면: 유산소 장면
+// - 근력 부위·유산소가 없고 스트레칭/모빌리티(muscle: 'mobility')를 했으면: 스트레칭 장면
+//   (우선순위: 근력 부위 > 유산소 > 스트레칭)
 // - 아무것도 없으면: 건너뜀
 // 오버레이: 왼쪽 칼럼에 완료 횟수 제목, 세션 통계, 최고 성장 한 줄,
 // 하단 왼쪽에 오늘 운동한 모든 부위의 성장/자극 칩.
@@ -35,7 +37,7 @@ const WorkoutCelebrateVideo = (() => {
   const HANDOFF_FADE_MS = 300;
 
   // 장면(영상) → 부위 키 (bodyMap3d KO_LABELS 키 + app.js MUSCLE_ORDER 키)
-  // 고유 근육 15개 + 유산소. 어깨 세부(전/측/후면)와 core/abs는 같은 장면으로 묶는다.
+  // 고유 근육 15개 + 유산소 + 스트레칭/모빌리티. 어깨 세부(전/측/후면)와 core/abs는 같은 장면으로 묶는다.
   // 우산 키 `back`(등)은 sceneForMuscle에서 광배/승모근/기립근 중 자극이 큰 쪽으로 보낸다.
   const SCENES = {
     chest:        { label: '가슴',     muscles: ['chest'] },
@@ -54,11 +56,12 @@ const WorkoutCelebrateVideo = (() => {
     hamstrings:   { label: '햄스트링', muscles: ['hamstrings'] },
     calves:       { label: '종아리',   muscles: ['calves'] },
     cardio:       { label: '유산소',   muscles: [] },
+    mobility:     { label: '스트레칭', muscles: [] }, // 근력 부위가 아닌 활동 태그 — hasMobilityWork 로만 고른다
   };
   const SCENE_ORDER = [
     'chest', 'shoulder', 'biceps', 'triceps', 'forearms',
     'lats', 'traps', 'lower_back', 'abs', 'obliques',
-    'quads', 'adductors', 'glutes', 'hamstrings', 'calves', 'cardio',
+    'quads', 'adductors', 'glutes', 'hamstrings', 'calves', 'cardio', 'mobility',
   ];
   const BACK_SCENES = ['lats', 'traps', 'lower_back'];
 
@@ -131,6 +134,9 @@ const WorkoutCelebrateVideo = (() => {
 
   function itemText(item) {
     if (!item) return '';
+    if (item.kind === 'mobility' || item.scene === 'mobility') {
+      return `${item.label || '스트레칭'} 완료`;
+    }
     if (item.kind === 'cardio' || item.scene === 'cardio') {
       return `${item.label || '유산소'} ${formatMinutes(item.minutes)}`;
     }
@@ -221,6 +227,10 @@ const WorkoutCelebrateVideo = (() => {
       kicker = '오늘의 운동';
       bigText = `${label} ${formatMinutes(pick.minutes)}`;
       color = TEAL;
+    } else if (pick.scene === 'mobility') {
+      kicker = '오늘의 운동';
+      bigText = `${label} 완료!`;
+      color = TEAL;
     } else {
       const hasPct = pick.pct != null && Number.isFinite(Number(pick.pct));
       if (hasPct) {
@@ -302,6 +312,29 @@ const WorkoutCelebrateVideo = (() => {
     return 0;
   }
 
+  // 스트레칭/모빌리티 운동이 하나라도 있는지 (활동 태그 'mobility')
+  // 태그: app.js getActivityTagsFromExerciseName → 없으면 ExerciseCatalog.getActivityTags
+  // opts.mobility (true/false) 로 테스트에서 직접 지정 가능
+  function activityTags(name) {
+    try {
+      if (typeof getActivityTagsFromExerciseName === 'function') return getActivityTagsFromExerciseName(name) || [];
+    } catch (e) { /* ignore */ }
+    try {
+      if (typeof ExerciseCatalog !== 'undefined' && ExerciseCatalog.getActivityTags) return ExerciseCatalog.getActivityTags(name) || [];
+    } catch (e) { /* ignore */ }
+    return [];
+  }
+
+  function hasMobilityWork(workout, opts) {
+    const o = opts || {};
+    if (o.mobility != null) return !!o.mobility;
+    return ((workout && workout.exercises) || []).some((ex) => {
+      if (!ex || !ex.name) return false;
+      const tags = activityTags(ex.name);
+      return Array.isArray(tags) && tags.indexOf('mobility') !== -1;
+    });
+  }
+
   function mergeBackLoad(loads) {
     const out = Object.assign({}, loads);
     if (!(out.back > 0)) return out;
@@ -364,7 +397,7 @@ const WorkoutCelebrateVideo = (() => {
     return growthByMuscle;
   }
 
-  function itemsFromLoads(loads, growthByMuscle, minutes) {
+  function itemsFromLoads(loads, growthByMuscle, minutes, workout, opts) {
     const byScene = {};
     Object.keys(loads).forEach((m) => {
       if (!(loads[m] > 0)) return;
@@ -394,6 +427,19 @@ const WorkoutCelebrateVideo = (() => {
       if (a.load !== b.load) return b.load - a.load;
       return SCENE_ORDER.indexOf(a.scene) - SCENE_ORDER.indexOf(b.scene);
     });
+    const mobilityDone = hasMobilityWork(workout, opts);
+    if (mobilityDone) {
+      const mob = {
+        scene: 'mobility',
+        label: SCENES.mobility.label,
+        pct: null,
+        load: 0,
+        kind: 'mobility',
+      };
+      mob.color = TEAL;
+      mob.text = itemText(mob);
+      items.push(mob);
+    }
     if (minutes > 0) {
       const cardio = {
         scene: 'cardio',
@@ -430,7 +476,7 @@ const WorkoutCelebrateVideo = (() => {
     const byOrder = (a, b) => SCENE_ORDER.indexOf(a) - SCENE_ORDER.indexOf(b);
 
     const growthByMuscle = collectGrowth(trained, workouts, growthFn, now);
-    const items = itemsFromLoads(loads, growthByMuscle, minutes);
+    const items = itemsFromLoads(loads, growthByMuscle, minutes, workout, o);
 
     if (trained.length) {
       // 1) 개별 근육 성장률 최대, 동점이면 자극량
@@ -466,6 +512,18 @@ const WorkoutCelebrateVideo = (() => {
         pct: null,
         minutes,
         source: 'cardio',
+        items,
+        stats,
+      };
+    }
+
+    // 4) 근력·유산소 없음 → 스트레칭/모빌리티를 했으면 스트레칭 장면
+    if (hasMobilityWork(workout, o)) {
+      return {
+        scene: 'mobility',
+        label: SCENES.mobility.label,
+        pct: null,
+        source: 'mobility',
         items,
         stats,
       };
@@ -940,6 +998,7 @@ const WorkoutCelebrateVideo = (() => {
     overlayCopy,
     sessionStats,
     getCardioMinutes,
+    hasMobilityWork,
     handleSaved,
     SCENES,
     SCENE_ORDER,

@@ -48,9 +48,10 @@ if (koBlock) {
 }
 
 const labels = W.SCENE_ORDER.map((s) => W.SCENES[s].label);
-assert(JSON.stringify(labels) === JSON.stringify(EXPECTED_LABELS), `장면 이름 ${labels}`);
+assert(JSON.stringify(labels) === JSON.stringify(EXPECTED_LABELS.concat(['스트레칭'])), `장면 이름 ${labels}`);
 assert(W.SCENE_ORDER.includes('cardio'), 'SCENE_ORDER에 유산소');
-assert(W.SCENE_ORDER.length === 16, '장면 16개');
+assert(W.SCENE_ORDER.length === 17, '장면 17개 (근육 15 + 유산소 + 스트레칭)');
+assert(W.SCENE_ORDER.includes('mobility') && W.SCENES.mobility.label === '스트레칭', 'SCENE_ORDER에 스트레칭');
 
 // 2) 색 / 포맷 / 오버레이 문구
 assert(W.colorForPct(1.5) === '#b8ff3d', '1.5% 이상 라임');
@@ -270,6 +271,61 @@ p = W.pickScene(wk, [], {
 assert(p.scene === 'shoulder' && p.pct === 1.6, `어깨 성장이 대표 ${JSON.stringify({scene:p.scene,pct:p.pct})}`);
 assert((p.items || []).filter((it) => it.scene === 'shoulder').length === 1, '어깨 칩 하나');
 assert(p.items.find((it) => it.scene === 'shoulder').text === '어깨 +1.6%', '어깨 성장 문구');
+
+
+// 7) 스트레칭/모빌리티 장면
+{
+  global.ExerciseCatalog = require('./exerciseCatalog.js');
+  const mob = (names, extra) => Object.assign({ date: '2026-12-13', type: 'full', duration: 15, exercises: names.map((n) => ({ name: n, mode: 'duration', durationMin: 15, durationSets: [{ seconds: 900, completed: true }] })) }, extra || {});
+  assert(W.hasMobilityWork(mob(['스트레칭'])) === true, '스트레칭 → 모빌리티 활동');
+  assert(W.hasMobilityWork(mob(['햄스트링 스트레칭', '요가'])) === true, '햄스트링 스트레칭·요가 → 모빌리티 활동');
+  assert(W.hasMobilityWork(mob(['벤치 프레스'])) === false, '벤치 프레스 → 모빌리티 아님');
+  assert(W.hasMobilityWork(mob(['걷기'])) === false, '걷기(유산소) → 모빌리티 아님');
+  assert(W.hasMobilityWork({ exercises: [] }) === false, '운동 없음 → 모빌리티 아님');
+
+  // 스트레칭만 → mobility 장면
+  let q = W.pickScene(mob(['스트레칭', '폼롤러']), [], { loads: {}, growthFn: null, workoutCount: 3 });
+  assert(q && q.scene === 'mobility' && q.source === 'mobility' && q.label === '스트레칭', `스트레칭만 → mobility ${JSON.stringify(q && { scene: q.scene, source: q.source })}`);
+  let cc = W.overlayCopy(q);
+  assert(cc && cc.kicker === '오늘의 운동' && cc.bigText === '스트레칭 완료!' && cc.highlight.text === '스트레칭 완료!' && cc.color === '#1aa88a', `스트레칭 오버레이 ${JSON.stringify(cc)}`);
+  assert(cc.chips.length === 0, '스트레칭만이면 추가 칩 없음');
+  assert(cc.headline === '3번째 운동을 완료했어요', `스트레칭 제목 ${cc.headline}`);
+
+  // 시간 0분으로 저장된 스트레칭(체크만)도 mobility
+  q = W.pickScene({ date: '2026-12-13', type: 'upper', exercises: [{ name: '스트레칭', mode: 'duration', durationMin: 0 }] }, [], { loads: {}, growthFn: null });
+  assert(q && q.scene === 'mobility', `0분 스트레칭도 mobility ${JSON.stringify(q)}`);
+
+  // opts.mobility 로 직접 지정
+  q = W.pickScene(wk, [], { loads: {}, growthFn: null, mobility: true });
+  assert(q && q.scene === 'mobility', 'opts.mobility');
+  assert(W.pickScene(wk, [], { loads: {}, growthFn: null, mobility: false }) === null, 'opts.mobility false → null');
+
+  // 근력 + 스트레칭 → 근력 장면, 칩에 스트레칭
+  q = W.pickScene(mob(['벤치 프레스', '스트레칭']), [], { loads: { chest: 4 }, growthFn: null });
+  assert(q && q.scene === 'chest' && q.source === 'trained', `근력+스트레칭 → 근력 우선 ${JSON.stringify(q && { scene: q.scene, source: q.source })}`);
+  assert((q.items || []).some((it) => it.scene === 'mobility' && it.text === '스트레칭 완료'), `근력+스트레칭 칩 ${JSON.stringify(q.items)}`);
+  cc = W.overlayCopy(q);
+  assert(cc.chips.some((ch) => ch.scene === 'mobility' && ch.text === '스트레칭 완료'), `근력 장면 칩에 스트레칭 ${JSON.stringify(cc.chips)}`);
+  q = W.pickScene(mob(['벤치 프레스', '스트레칭']), [], { loads: { chest: 4 }, growthFn: () => ({ growthPct: 2.2 }) });
+  assert(q && q.scene === 'chest' && q.source === 'growth', '성장 기준 근력+스트레칭 → 근력 우선');
+
+  // 유산소 + 스트레칭 (근력 없음) → 유산소 장면 (근력 > 유산소 > 스트레칭)
+  q = W.pickScene(mob(['걷기', '스트레칭'], { type: 'cardio' }), [], { loads: {}, growthFn: null, cardioMinutes: 20 });
+  assert(q && q.scene === 'cardio', `유산소+스트레칭 → 유산소 ${JSON.stringify(q && q.scene)}`);
+
+  // 남자/여자 URL
+  assert(W.videoUrl('mobility', false) === `assets/celebrate/mobility.mp4?v=${W.CELEBRATE_ASSET_VERSION}`, '남자 스트레칭 영상 URL');
+  assert(W.videoUrl('mobility', true) === `assets/celebrate/female/mobility.mp4?v=${W.CELEBRATE_ASSET_VERSION}`, '여자 스트레칭 영상 URL');
+  assert(W.posterUrl('mobility', true) === `assets/celebrate/female/mobility-poster.jpg?v=${W.CELEBRATE_ASSET_VERSION}`, '여자 스트레칭 포스터 URL');
+  delete global.ExerciseCatalog;
+}
+
+// 8) 스트레칭만 한 날: 근육 반짝 마무리는 유산소만 한 날처럼 건너뛴다 (오류 없이 false)
+{
+  const F = require('./workoutSparkleFinale.js');
+  const model = F.buildSession({ date: '2026-12-13', exercises: [{ name: '스트레칭', mode: 'duration', durationSets: [{ seconds: 900, completed: true }] }] }, [], {});
+  assert(model.rows.every((r) => !r.primary.length && !r.assist.length), '스트레칭은 반짝 근육 묶음 없음');
+}
 
 if (failures) {
   console.error(`\n${failures} failure(s)`);
